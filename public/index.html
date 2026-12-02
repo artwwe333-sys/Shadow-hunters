@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080b18"><title>SHADOW HUNTER — Online RPG</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div class="bg"></div><header><div class="logo">SHADOW <b>HUNTER</b><small>RISE OF THE MONARCH · ONLINE RPG</small></div><div id="userBadge" class="user-badge">GUEST</div></header>
+<main>
+<section id="auth" class="auth card"><div class="eyebrow">THE GATE HAS OPENED</div><h1>เข้าสู่โลกของนักล่า</h1><p>สร้างบัญชีเพื่อบันทึกการผจญภัยของคุณ</p><div class="tabs"><button class="tab active" data-auth="login">เข้าสู่ระบบ</button><button class="tab" data-auth="register">สมัครสมาชิก</button></div><form id="authForm"><label>ชื่อผู้ใช้<input id="username" required minlength="3" maxlength="18" autocomplete="username" placeholder="เช่น ShadowHunter"></label><label>รหัสผ่าน<input id="password" required type="password" minlength="8" autocomplete="current-password" placeholder="อย่างน้อย 8 ตัวอักษร"></label><button class="primary full" id="authSubmit">เข้าสู่ระบบ</button><div id="authError" class="error"></div></form><p class="tiny">ต้นแบบทดสอบระบบบัญชี · อย่าใช้รหัสผ่านจริงที่ใช้กับบริการอื่น</p></section>
+<section id="game" hidden>
+<div class="hero-banner card"><div><div class="eyebrow">HUNTER ASSOCIATION · STATUS</div><h1 id="welcome">ยินดีต้อนรับ นักล่า</h1><p>ประตูมิติปรากฏขึ้นทั่วโลก จงแข็งแกร่งขึ้นและพิชิตทุกชั้น</p></div><div class="rank-mark" id="rank">E</div></div>
+<div class="stats-grid"><div class="stat card"><small>LEVEL</small><strong id="level">1</strong><span id="exp">0 / 100 EXP</span></div><div class="stat card"><small>GOLD</small><strong id="gold">500</strong><span>เหรียญทอง</span></div><div class="stat card"><small>GEMS</small><strong id="gems">30</strong><span>เพชรอัญเชิญ</span></div><div class="stat card"><small>HUNTERS</small><strong id="hunterCount">1</strong><span>สมาชิกในคอลเลกชัน</span></div></div>
+<nav class="nav"><button class="navbtn active" data-page="home">หน้าหลัก</button><button class="navbtn" data-page="summon">อัญเชิญ</button><button class="navbtn" data-page="hunters">นักล่าของฉัน</button><button class="navbtn" data-page="dungeon">ดันเจี้ยน</button><button class="navbtn" data-page="online">ออนไลน์</button></nav>
+<section id="page-home" class="page">
+<div class="lobby-hero card">
+ <div class="lobby-copy"><div class="eyebrow">MONARCH'S SANCTUARY · SAFE ZONE</div>
+ <h2>ประตูมิติรอคุณอยู่</h2><p>รวบรวมนักล่า สร้างกองทัพเงา และก้าวขึ้นสู่จุดสูงสุดของสมาคม</p>
+ <div class="hero-actions"><button class="primary" data-goto="dungeon">⚔ เริ่ม অভিযান</button><button class="secondary" data-goto="summon">✦ อัญเชิญนักล่า</button></div>
+ </div>
+ <div class="monarch-art" aria-label="ภาพนักล่าเงา"><div class="moon"></div><div class="cloak"></div><div class="hunter-silhouette"><i></i><b></b></div><div class="aura"></div><span class="art-caption">THE AWAKENED</span></div>
+</div>
+<div class="section-head"><div><div class="eyebrow">PLAYER OVERVIEW</div><h2>ข้อมูลนักล่า</h2></div><span class="pill green">บัญชีบันทึกแล้ว</span></div>
+<div class="overview-grid">
+ <article class="card profile-card"><div class="profile-top"><div class="profile-avatar">✦</div><div><small class="muted">MAIN HUNTER</small><h3 id="mainHunterName">เรน ผู้ตื่นรู้</h3><span class="pill">นักดาบ · RANK E</span></div></div><div class="profile-stats"><div><small>พลังโจมตี</small><b id="mainPower">120</b></div><div><small>นักล่าในทีม</small><b id="teamCount">1 / 4</b></div><div><small>ชั้นดันเจี้ยน</small><b id="homeFloor">1</b></div></div></article>
+ <article class="card mission-card"><div class="mission-head"><div><div class="eyebrow">DAILY ASSIGNMENTS</div><h3>ภารกิจประจำวัน</h3></div><span class="pill">รีเซ็ตทุกวัน</span></div><div class="mission"><span class="mission-icon">⚔</span><div class="mission-info"><b>พิชิตดันเจี้ยน 1 ครั้ง</b><small>รางวัล 100 Gold</small><div class="mini-progress"><i id="missionDungeonProgress"></i></div></div><span id="missionDungeonCount">0/1</span></div><div class="mission"><span class="mission-icon">✦</span><div class="mission-info"><b>อัญเชิญนักล่า 1 ครั้ง</b><small>รางวัล 5 Gems</small><div class="mini-progress"><i id="missionSummonProgress"></i></div></div><span id="missionSummonCount">0/1</span></div><p class="tiny">ภารกิจแสดงเป็นตัวอย่างในเวอร์ชันนี้ ยังไม่แจกของรางวัลอัตโนมัติ</p></article>
+</div>
+<div class="section-head"><div><div class="eyebrow">WORLD ACTIVITIES</div><h2>กิจกรรมในโลก</h2></div></div>
+<div class="activity-grid">
+ <button class="activity-card card" data-goto="dungeon"><span>⛧</span><b>ดันเจี้ยน</b><small>สำรวจประตูมิติ</small></button>
+ <button class="activity-card card" data-goto="summon"><span>✧</span><b>อัญเชิญ</b><small>ค้นหานักล่าคนใหม่</small></button>
+ <button class="activity-card card" data-goto="hunters"><span>♙</span><b>คอลเลกชัน</b><small>จัดการนักล่าของคุณ</small></button>
+ <button class="activity-card card" data-goto="online"><span>⌁</span><b>ห้องสมาคม</b><small>พบปะนักล่าคนอื่น</small></button>
+</div>
+<div class="card notice"><b>ประกาศสมาคมนักล่า</b><p>ยินดีต้อนรับสู่ SHADOW HUNTER เวอร์ชันทดสอบ ระบบบัญชี การบันทึกข้อมูล อัญเชิญ และห้องแชตออนไลน์พร้อมให้ทดลองในเซิร์ฟเวอร์ที่ติดตั้ง</p></div>
+</section>
+<section id="page-summon" class="page" hidden><div class="section-head"><div><div class="eyebrow">DIMENSIONAL GATE</div><h2>อัญเชิญนักล่า</h2></div><span class="pill">10 เพชร / ครั้ง</span></div><div class="summon-box card"><div class="portal">✧</div><h3>ประตูแห่งมิติ</h3><p>เปิดประตูเพื่อค้นหานักล่าคนใหม่</p><div class="rates"><span>SSR 5%</span><span>SR 20%</span><span>R 75%</span></div><button id="summonBtn" class="primary big">✦ อัญเชิญ 1 ครั้ง</button><div id="summonResult" class="result"></div><small class="muted">ระบบสุ่มตัวละครต้นฉบับ · รับประกัน SSR ภายใน 30 ครั้งในต้นแบบนี้</small></div></section>
+<section id="page-hunters" class="page" hidden><div class="section-head"><div><div class="eyebrow">HUNTER ARCHIVE</div><h2>นักล่าของฉัน</h2></div></div><div id="hunterList" class="hunter-list"></div></section>
+<section id="page-dungeon" class="page" hidden><div class="section-head"><div><div class="eyebrow">GATE RAID</div><h2>ดันเจี้ยน</h2></div><span class="pill">PVE</span></div><div class="dungeon card"><div class="gate-art">⛧</div><div><small class="eyebrow">CURRENT FLOOR</small><h3>ชั้น <span id="floor">1</span> · ประตูเงามืด</h3><p>กำจัดผู้พิทักษ์ประตูเพื่อรับรางวัลและปลดล็อกชั้นถัดไป</p><div class="reward">รางวัลโดยประมาณ: ทอง +125 · EXP +28</div><button id="clearDungeon" class="primary">จำลองการพิชิตดันเจี้ยน</button></div></div><p class="tiny">หมายเหตุ: ระบบต่อสู้จริงและบอสแบบเรียลไทม์จะเป็นเฟสถัดไป ขณะนี้ปุ่มนี้ทดสอบระบบความก้าวหน้าที่บันทึกบนเซิร์ฟเวอร์</p></section>
+<section id="page-online" class="page" hidden><div class="section-head"><div><div class="eyebrow">HUNTER LOUNGE</div><h2>ห้องนักล่าออนไลน์</h2></div><span class="pill green">LIVE</span></div><div class="online-grid"><div class="card"><h3>นักล่าที่ออนไลน์</h3><div id="onlineList" class="online-list">กำลังเชื่อมต่อ...</div></div><div class="card chat-card"><h3>แชตสมาคม</h3><div id="chatLog" class="chat-log"></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="180" placeholder="ส่งข้อความถึงนักล่า..."><button class="primary">ส่ง</button></form></div></div></section>
+<div class="footer"><span>SHADOW HUNTER · TEST BUILD 0.1</span><button id="logout" class="link">ออกจากระบบ</button></div>
+</section>
+</main><div id="toast" class="toast"></div><script src="/socket.io/socket.io.js"></script><script src="/app.js"></script></body></html>
