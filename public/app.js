@@ -1,4 +1,5 @@
 let activeCategory = "squad";
+let activeGachaTab = "character"; // character | equip
 let save = null;
 let socket = null;
 let gates = [];
@@ -6,11 +7,14 @@ let storyChapters = [];
 let missions = [];
 let shopItems = [];
 let loginRewards = [];
+let sellGoldMap = { R: 60, SR: 160, SSR: 420, UR: 950, SECRET: 2200 };
 let guildInfo = null;
 let guildBoard = [];
 let selectedHunterId = null;
-let repeatAutoTimer = null;
-let repeatAutoRunning = false;
+
+// autoMode: null | "GATE_REPEAT" | "GATE_NEXT" | "STORY_REPEAT" | "STORY_NEXT"
+let autoMode = null;
+let autoTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,6 +65,15 @@ function setCategory(cat) {
 document.querySelectorAll(".cat-btn").forEach((btn) => {
   btn.onclick = () => setCategory(btn.dataset.cat);
 });
+
+function setGachaBanner(mode) {
+  activeGachaTab = mode;
+  $("characterGachaBox").style.display = mode === "character" ? "" : "none";
+  $("equipGachaBox").style.display = mode === "equip" ? "" : "none";
+}
+
+$("pickCharacterGachaBtn").onclick = () => setGachaBanner("character");
+$("pickEquipGachaBtn").onclick = () => setGachaBanner("equip");
 
 function getEffectiveStats(h, inventory = []) {
   const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
@@ -203,6 +216,7 @@ async function enterGame() {
   missions = data.missions || [];
   shopItems = data.shopItems || [];
   loginRewards = data.loginRewards || [];
+  if (data.sellGoldMap) sellGoldMap = data.sellGoldMap;
   guildInfo = data.guild || null;
   if (!selectedHunterId && save.hunters.length) selectedHunterId = save.hunters[0].id;
 
@@ -210,6 +224,7 @@ async function enterGame() {
   $("userBadge").textContent = me.user.username;
   $("welcome").textContent = "ยินดีต้อนรับ " + me.user.username;
   setCategory(activeCategory);
+  setGachaBanner(activeGachaTab);
   render();
   refreshGuildBoard();
   connectSocket();
@@ -217,12 +232,12 @@ async function enterGame() {
 
 function getCurrentGate() {
   const idx = Math.max(0, Math.min(gates.length - 1, Number(save?.gateIndex) || 0));
-  return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "PERMADEATH", recPower: 140 };
+  return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "HARD", recPower: 220 };
 }
 
 function getCurrentStory() {
   const idx = Math.max(0, Math.min(storyChapters.length - 1, Number(save?.storyIndex) || 0));
-  return storyChapters[idx] || { chapter: "บทที่ 1", title: "วิหารคู่ขนานคาร์เทนอน", recPower: 180 };
+  return storyChapters[idx] || { chapter: "บทที่ 1", title: "วิหารคู่ขนานคาร์เทนอน", recPower: 290 };
 }
 
 function toggleHunterInTeam(hunterId) {
@@ -256,6 +271,24 @@ async function levelUpHunter(hunterId, ev) {
     save = d.save;
     render();
     toast(`อัพเลเวล ${d.hunter.name} เป็น Lv.${d.hunter.level} (PWR ${fmtNum(d.hunter.power)}) แล้ว!`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function sellHunter(hunterId, ev) {
+  ev.stopPropagation();
+  try {
+    const d = await api("/api/hunter/sell", {
+      method: "POST",
+      body: JSON.stringify({ hunterId })
+    });
+    save = d.save;
+    if (!save.hunters.some((x) => x.id === selectedHunterId)) {
+      selectedHunterId = save.hunters[0]?.id || null;
+    }
+    render();
+    toast(`ขาย ${d.soldHunter.name} [${d.soldHunter.rarity}] รับ +${fmtNum(d.goldGain)} Gold`);
   } catch (e) {
     toast(e.message);
   }
@@ -322,6 +355,8 @@ function renderHunterCards() {
       const inTeam = teamSet.has(h.id);
       const isSel = selectedHunterId === h.id;
       const lvCost = (h.level || 1) * 100;
+      const sellPrice = sellGoldMap[h.rarity] || 60;
+      const canSell = save.hunters.length > 1;
       const eff = getEffectiveStats(h, save.inventory);
       const pwr = calcHunterPower(h, save.inventory);
       const wName = save.inventory.find((x) => x.id === h.equipped?.weapon)?.name || "ไม่มี";
@@ -348,7 +383,8 @@ function renderHunterCards() {
           </div>
           <div class="card-foot-actions">
             <button type="button" class="btn btn-cyan" onclick="levelUpHunter('${esc(h.id)}', event)">อัพ Lv (${fmtNum(lvCost)}G)</button>
-            <button type="button" class="btn btn-ghost" onclick="selectedHunterId='${esc(h.id)}';render();">เลือกใส่อุปกรณ์</button>
+            <button type="button" class="btn btn-ghost" onclick="selectedHunterId='${esc(h.id)}';render();">ใส่อุปกรณ์</button>
+            ${canSell ? `<button type="button" class="btn btn-ghost" onclick="sellHunter('${esc(h.id)}', event)">ขาย (+${fmtNum(sellPrice)}G)</button>` : ""}
           </div>
         </div>
       `;
@@ -364,7 +400,7 @@ function renderEquipment() {
 
   const equippedIds = new Set([target?.equipped?.weapon, target?.equipped?.armor].filter(Boolean));
   if (!save.inventory.length) {
-    $("equipList").innerHTML = `<div class="equip-card"><small class="card-sub">ยังไม่มีอุปกรณ์ ไปที่หมวด "อัญเชิญ & อุปกรณ์" เพื่อสุ่มได้เลย</small></div>`;
+    $("equipList").innerHTML = `<div class="equip-card"><small class="card-sub">ยังไม่มีอุปกรณ์ ไปที่หมวดกาชาอุปกรณ์เพื่อสุ่มได้เลย</small></div>`;
     return;
   }
 
@@ -395,7 +431,7 @@ function renderGateCards() {
   const tPower = calcTeamPower();
   $("gateCardsGrid").innerHTML = gates
     .map((g, i) => {
-      const rec = Number(g.recPower || Math.round(140 * g.mult));
+      const rec = Number(g.recPower || Math.round(220 * g.mult));
       const ready = tPower >= rec;
       return `
         <div class="gate-item ${i === curIdx ? "active" : ""}" data-gate-idx="${i}">
@@ -432,7 +468,7 @@ function renderStoryCards() {
   const tPower = calcTeamPower();
   $("storyCardsGrid").innerHTML = storyChapters
     .map((st, i) => {
-      const rec = Number(st.recPower || 200);
+      const rec = Number(st.recPower || 300);
       const ready = tPower >= rec;
       return `
         <div class="gate-item ${i === curIdx ? "active" : ""}" data-story-idx="${i}">
@@ -514,7 +550,7 @@ function renderArenaAndDaily() {
           <span class="gate-danger" style="color:#34d399;">NO PERMADEATH</span>
         </div>
         <div class="gate-desc">ประลองฝีมือฮันเตอร์ (ไม่มีใครตายถาวร)</div>
-        <div class="gate-rew">ชนะรับ +${fmtNum(150 * t)}G · +${fmtNum(5 * t)} Gems</div>
+        <div class="gate-rew">ชนะรับ +${fmtNum(180 * t)}G · +${fmtNum(6 * t)} Gems</div>
       </div>
     `)
     .join("");
@@ -569,22 +605,26 @@ function renderGuild() {
     : `<div class="guild-row"><small class="card-sub">ยังไม่มีกิลในระบบ สร้างกิลแรกได้เลย</small></div>`;
 }
 
+function syncAutoButtonsLabel() {
+  $("repeatGateBtn").textContent = autoMode === "GATE_REPEAT" ? "STOP GATE REPEAT" : "REPEAT AUTO (ด่านซ้ำ)";
+  $("nextGateAutoBtn").textContent = autoMode === "GATE_NEXT" ? "STOP GATE NEXT" : "NEXT AUTO (ไปด่านถัดไป)";
+  $("repeatStoryBtn").textContent = autoMode === "STORY_REPEAT" ? "STOP STORY REPEAT" : "REPEAT STORY (ซ้ำบท)";
+  $("nextStoryAutoBtn").textContent = autoMode === "STORY_NEXT" ? "STOP STORY NEXT" : "NEXT STORY (บทถัดไป)";
+}
+
 function render() {
   const gate = getCurrentGate();
   const story = getCurrentStory();
   const teamLen = (save.team || []).length;
   const tPower = calcTeamPower();
-  const mainPwr = save.hunters[0] ? calcHunterPower(save.hunters[0], save.inventory) : 0;
 
   $("hudTeamPower").textContent = fmtNum(tPower);
   $("teamPower").textContent = fmtNum(tPower);
   $("gateTeamPower").textContent = fmtNum(tPower);
-  $("selectedGateRecPower").textContent = fmtNum(gate.recPower || Math.round(140 * (gate.mult || 1)));
+  $("selectedGateRecPower").textContent = fmtNum(gate.recPower || Math.round(220 * (gate.mult || 1)));
   $("activeStoryTitle").textContent = `${story.chapter}: ${story.title}`;
   $("selectedStoryLabel").textContent = `${story.chapter} — ${story.title}`;
-  $("selectedStoryRecPower").textContent = fmtNum(story.recPower || 200);
-  $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
-  $("mainPower").textContent = fmtNum(mainPwr);
+  $("selectedStoryRecPower").textContent = fmtNum(story.recPower || 300);
   $("teamCount").textContent = teamLen + "/4";
   $("homeFloor").textContent = gate.title;
   $("floor").textContent = gate.title;
@@ -597,6 +637,11 @@ function render() {
   $("hunterCount").textContent = fmtNum(save.hunters.length);
   $("rank").textContent = save.rank;
 
+  if ($("ssrPityCount")) $("ssrPityCount").textContent = `${save.ssrPity || 0}/50`;
+  if ($("urPityCount")) $("urPityCount").textContent = `${save.urPity || 0}/100`;
+  if ($("autoSellModeSelect")) $("autoSellModeSelect").value = save.autoSellMode || "NONE";
+
+  syncAutoButtonsLabel();
   renderTeamSlots();
   renderHunterCards();
   renderEquipment();
@@ -611,6 +656,20 @@ function render() {
 $("searchHunterInput").oninput = renderHunterCards;
 $("filterRoleSelect").onchange = renderHunterCards;
 $("filterRaritySelect").onchange = renderHunterCards;
+
+$("autoSellModeSelect").onchange = async (e) => {
+  try {
+    const d = await api("/api/summon/autosell", {
+      method: "POST",
+      body: JSON.stringify({ autoSellMode: e.target.value })
+    });
+    save = d.save;
+    render();
+    toast("อัปเดตโหมดออโต้ขายตอนสุ่มแล้ว");
+  } catch (err) {
+    toast(err.message);
+  }
+};
 
 $("saveTeamBtn").onclick = async () => {
   try {
@@ -641,11 +700,16 @@ $("summonBtn").onclick = async () => {
   try {
     const d = await api("/api/summon", { method: "POST", body: "{}" });
     save = d.save;
-    selectedHunterId = d.hero.id;
+    if (!d.autoSold) selectedHunterId = d.hero.id;
     render();
     const sk = d.hero.skills ? d.hero.skills.map((x) => x.name).join(", ") : "";
-    $("summonResult").textContent = `✦ [${d.hero.rarity}] ${d.hero.name} (${d.hero.role}) | สกิล: ${sk}`;
-    toast("อัญเชิญสำเร็จ");
+    if (d.autoSold) {
+      $("summonResult").textContent = `♻ ออโต้ขาย [${d.hero.rarity}] ${d.hero.name} รับ +${fmtNum(d.autoGold)} Gold`;
+      toast(`ออโต้ขาย ${d.hero.name} +${fmtNum(d.autoGold)}G`);
+    } else {
+      $("summonResult").textContent = `✦ [${d.hero.rarity}] ${d.hero.name} (${d.hero.role}) | สกิล: ${sk}`;
+      toast(d.hero.rarity === "SECRET" ? `★ ได้ตัวละครลับ ${d.hero.name}!` : "อัญเชิญสำเร็จ");
+    }
   } catch (e) {
     toast(e.message);
   }
@@ -854,6 +918,12 @@ function playBattleModal(data, onFinish) {
   step();
 }
 
+function stopAuto() {
+  autoMode = null;
+  clearTimeout(autoTimer);
+  syncAutoButtonsLabel();
+}
+
 async function runGateOnce(animate = true, repeatMode = false) {
   const curIdx = Number(save?.gateIndex || 0);
   const d = await api("/api/dungeon/clear", {
@@ -875,6 +945,70 @@ async function runGateOnce(animate = true, repeatMode = false) {
   return d;
 }
 
+async function runStoryOnce(animate = true, repeatMode = false) {
+  const curIdx = Number(save?.storyIndex || 0);
+  const d = await api("/api/story/clear", {
+    method: "POST",
+    body: JSON.stringify({ storyIndex: curIdx, repeatMode })
+  });
+  const commit = () => {
+    save = d.save;
+    if (!save.hunters.some((x) => x.id === selectedHunterId)) {
+      selectedHunterId = save.hunters[0]?.id || null;
+    }
+    render();
+  };
+  if (animate) {
+    await new Promise((resolve) => playBattleModal(d, () => { commit(); resolve(); }));
+  } else {
+    commit();
+  }
+  return d;
+}
+
+function toggleAutoLoop(targetMode) {
+  if (autoMode === targetMode) {
+    stopAuto();
+    return toast("หยุดโหมดออโต้แล้ว");
+  }
+  stopAuto();
+  autoMode = targetMode;
+  syncAutoButtonsLabel();
+  toast("เริ่มโหมดออโต้ต่อเนื่อง");
+
+  const tick = async () => {
+    if (autoMode !== targetMode) return;
+    try {
+      const isStory = targetMode.startsWith("STORY");
+      const isRepeat = targetMode.endsWith("REPEAT");
+      const d = isStory ? await runStoryOnce(false, isRepeat) : await runGateOnce(false, isRepeat);
+
+      if (!d.win || (d.battle.deadHunterNames && d.battle.deadHunterNames.length > 0)) {
+        stopAuto();
+        toast(d.battle.deadHunterNames?.length ? "หยุดออโต้: มีฮันเตอร์ตายถาวร!" : "หยุดออโต้: แพ้ในด่าน");
+        return;
+      }
+
+      if (!isRepeat) {
+        const atMax = isStory
+          ? d.save.storyIndex >= storyChapters.length - 1
+          : d.save.gateIndex >= gates.length - 1;
+        if (atMax) {
+          stopAuto();
+          toast("เคลียร์ถึงด่านสูงสุดแล้ว!");
+          return;
+        }
+      }
+
+      autoTimer = setTimeout(tick, 650);
+    } catch (e) {
+      stopAuto();
+      toast(e.message);
+    }
+  };
+  tick();
+}
+
 $("clearDungeon").onclick = async () => {
   try {
     const d = await runGateOnce(true, false);
@@ -884,58 +1018,20 @@ $("clearDungeon").onclick = async () => {
   }
 };
 
-function stopRepeatAuto() {
-  repeatAutoRunning = false;
-  clearTimeout(repeatAutoTimer);
-  $("repeatGateBtn").textContent = "REPEAT AUTO";
-}
-
-$("repeatGateBtn").onclick = async () => {
-  if (repeatAutoRunning) {
-    stopRepeatAuto();
-    return toast("หยุดออโต้ด่านซ้ำแล้ว");
-  }
-  repeatAutoRunning = true;
-  $("repeatGateBtn").textContent = "STOP REPEAT";
-  toast(`เริ่มออโต้ด่านซ้ำที่ ${getCurrentGate().title}`);
-
-  const tick = async () => {
-    if (!repeatAutoRunning) return;
-    try {
-      const d = await runGateOnce(false, true);
-      if (!d.win || (d.battle.deadHunterNames && d.battle.deadHunterNames.length > 0)) {
-        stopRepeatAuto();
-        toast(d.battle.deadHunterNames?.length ? "หยุดออโต้ด่านซ้ำ: มีฮันเตอร์ตายถาวร!" : "หยุดออโต้ด่านซ้ำ: แพ้ในด่าน");
-        return;
-      }
-      repeatAutoTimer = setTimeout(tick, 650);
-    } catch (e) {
-      stopRepeatAuto();
-      toast(e.message);
-    }
-  };
-  tick();
-};
+$("repeatGateBtn").onclick = () => toggleAutoLoop("GATE_REPEAT");
+$("nextGateAutoBtn").onclick = () => toggleAutoLoop("GATE_NEXT");
 
 $("clearStoryBtn").onclick = async () => {
   try {
-    const curStoryIdx = Number(save?.storyIndex || 0);
-    const d = await api("/api/story/clear", {
-      method: "POST",
-      body: JSON.stringify({ storyIndex: curStoryIdx })
-    });
-    playBattleModal(d, () => {
-      save = d.save;
-      if (!save.hunters.some((x) => x.id === selectedHunterId)) {
-        selectedHunterId = save.hunters[0]?.id || null;
-      }
-      render();
-      toast(d.win ? `เคลียร์สตอรี่ ${d.story.chapter} สำเร็จ!` : `ไม่ผ่านด่านสตอรี่ ${d.story.chapter}`);
-    });
+    const d = await runStoryOnce(true, false);
+    toast(d.win ? `เคลียร์สตอรี่ ${d.story.chapter} สำเร็จ!` : `ไม่ผ่านด่านสตอรี่ ${d.story.chapter}`);
   } catch (e) {
     toast(e.message);
   }
 };
+
+$("repeatStoryBtn").onclick = () => toggleAutoLoop("STORY_REPEAT");
+$("nextStoryAutoBtn").onclick = () => toggleAutoLoop("STORY_NEXT");
 
 $("dailyDungeonBtn").onclick = async () => {
   try {
@@ -967,7 +1063,7 @@ async function runArena(tier) {
 }
 
 $("logout").onclick = async () => {
-  stopRepeatAuto();
+  stopAuto();
   if (socket) socket.disconnect();
   await fetch("/api/logout", { method: "POST" });
   window.location.replace("/login.html");
