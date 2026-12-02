@@ -151,4 +151,360 @@ io.on("connection", socket => {
   });
 });
 
-const requireAuth = (req,res,next) => req.session.user ? next() :
+const requireAuth = (req,res,next) => req.session.user ? next() : res.status(401).json({error:"กรุณาเข้าสู่ระบบก่อน"});
+
+app.post("/api/register", async (req,res) => {
+  const username = String(req.body.username || "").trim();
+  const password = String(req.body.password || "");
+  if (!/^[a-zA-Z0-9ก-๙_]{3,18}$/.test(username)) return res.status(400).json({error:"ชื่อผู้ใช้ต้องมี 3–18 ตัวอักษร ใช้ตัวอักษร ตัวเลข หรือ _"});
+  if (password.length < 8 || password.length > 72) return res.status(400).json({error:"รหัสผ่านต้องมี 8–72 ตัวอักษร"});
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    const info = db.prepare("INSERT INTO users(username,password_hash) VALUES(?,?)").run(username, hash);
+    const user = {id:Number(info.lastInsertRowid), username};
+    db.prepare("INSERT INTO saves(user_id,data) VALUES(?,?)").run(user.id, JSON.stringify(defaultSave()));
+    req.session.user = user;
+    res.json({user});
+  } catch(e) {
+    if (String(e).includes("UNIQUE")) return res.status(409).json({error:"ชื่อผู้ใช้นี้ถูกใช้แล้ว"});
+    res.status(500).json({error:"สมัครสมาชิกไม่สำเร็จ"});
+  }
+});
+
+app.post("/api/login", async (req,res) => {
+  const username = String(req.body.username || "").trim();
+  const password = String(req.body.password || "");
+  const row = db.prepare("SELECT * FROM users WHERE username=?").get(username);
+  if (!row || !(await bcrypt.compare(password,row.password_hash))) return res.status(401).json({error:"ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"});
+  req.session.user = {id:row.id, username:row.username};
+  res.json({user:req.session.user});
+});
+
+app.post("/api/logout", (req,res) => req.session.destroy(()=>res.json({ok:true})));
+app.get("/api/me", (req,res) => res.json({user:req.session.user || null}));
+app.get("/api/save", requireAuth, (req,res) => {
+  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(req.session.user.id);
+  res.json({save:row ? JSON.parse(row.data) : defaultSave()});
+});
+
+app.post("/api/summon", requireAuth, (req,res) => {
+ const id=req.session.user.id;
+ const row=db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
+ const s=JSON.parse(row.data);
+ if(s.gems<10) return res.status(400).json({error:"เพชรไม่เพียงพอ ต้องใช้ 10 เพชร"});
+ s.gems-=10; s.pity=(s.pity||0)+1;
+ const r=Math.random();
+ let rarity = s.pity>=40 ? "UR" : r<0.02 ? "UR" : r<0.10 ? "SSR" : r<0.35 ? "SR" : "R";
+ let pool=CHARACTER_POOL.filter(x=>x.rarity===rarity);
+ const template=pool[Math.floor(Math.random()*pool.length)];
+ const hero=createHunterInstance(template);
+ s.hunters.push(hero);
+ if(rarity==="UR" || rarity==="SSR") s.pity=0;
+ db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s),id);
+ res.json({hero,save:s});
+});
+
+// ==========================================
+// 3. ระบบจำลองการต่อสู้ในดันเจี้ยน (คำนวณสกิล / ดาเมจ / ฮีล / พาสซีพ)
+// ==========================================
+function simulateDungeonBattle(userHunters, floor) {
+  // เลือกตัวละครลงทีมสูงสุด 4 ตัว
+  const team = userHunters.slice(0, 4).map((h, idx) => {
+    const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
+    const lvScale = 1 + ((h.level || 1) - 1) * 0.1;
+    const maxHp = Math.round(base.hp * lvScale);
+    return {
+      instanceId: "ally_" + idx,
+      side: "ally",
+      charId: h.charId || "default",
+      name: h.name,
+      rarity: h.rarity,
+      role: h.role,
+      maxHp,
+      currentHp: maxHp,
+      shield: h.charId === "kim_sangshik" ? 30 : 0,
+      atk: Math.round(base.atk * lvScale),
+      def: Math.round(base.def * lvScale),
+      spd: base.spd,
+      passive: h.passive || { name: "Basic", desc: "" },
+      skills: h.skills && h.skills.length ? h.skills : CLASS_SKILLS["นักรบ"].slice(0, 2),
+      passiveUsed: false
+    };
+  });
+
+  // สร้างมอนสเตอร์ในชั้นดันเจี้ยน (1-2 ตัว + บอสประจำชั้น)
+  const scale = 1 + (floor - 1) * 0.22;
+  const enemies = [
+    {
+      instanceId: "enemy_0",
+      side: "enemy",
+      charId: "gate_mob",
+      name: `อสูรเฝ้าเกต ชั้น ${floor}`,
+      rarity: "R",
+      role: "นักรบ",
+      maxHp: Math.round(130 * scale),
+      currentHp: Math.round(130 * scale),
+      shield: 0,
+      atk: Math.round(22 * scale),
+      def: Math.round(10 * scale),
+      spd: 11,
+      skills: [CLASS_SKILLS["นักรบ"][0]]
+    },
+    {
+      instanceId: "enemy_1",
+      side: "enemy",
+      charId: "gate_boss",
+      name: floor % 5 === 0 ? `บอสเรดแรงก์สูง ชั้น ${floor}` : `อัศวินผู้พิทักษ์ ชั้น ${floor}`,
+      rarity: floor % 5 === 0 ? "SSR" : "SR",
+      role: "นักรบ",
+      maxHp: Math.round(210 * scale),
+      currentHp: Math.round(210 * scale),
+      shield: 0,
+      atk: Math.round(30 * scale),
+      def: Math.round(15 * scale),
+      spd: 14,
+      skills: [CLASS_SKILLS["นักรบ"][1], CLASS_SKILLS["จอมเวท"][0]]
+    }
+  ];
+
+  // พาสซีพเริ่มเกม: ซอง จินอู (+15% ATK ทีม), อันทเรส (-20% DEF ศัตรู)
+  if (team.some(a => a.charId === "sung_jinwoo")) {
+    team.forEach(a => a.atk = Math.round(a.atk * 1.15));
+  }
+  if (team.some(a => a.charId === "antares")) {
+    enemies.forEach(e => e.def = Math.round(e.def * 0.80));
+  }
+
+  const events = [];
+  let turn = 0;
+
+  while (turn < 15 && team.some(a => a.currentHp > 0) && enemies.some(e => e.currentHp > 0)) {
+    turn++;
+    // พาสซีพ มิน บยองกู UR: ฮีลทั้งทีม 25 หน่วยทุกเทิร์น
+    team.forEach(a => {
+      if (a.currentHp > 0 && a.charId === "min_byunggu_ur") {
+        team.filter(x => x.currentHp > 0).forEach(ally => {
+          ally.currentHp = Math.min(ally.maxHp, ally.currentHp + 25);
+          events.push({
+            type: "heal",
+            attackerId: a.instanceId,
+            targetId: ally.instanceId,
+            skillName: "Sanctuary of Light (Passive)",
+            amount: 25,
+            targetHp: ally.currentHp,
+            targetMaxHp: ally.maxHp,
+            targetShield: ally.shield,
+            log: `[พาสซีพ] ${a.name} ฟื้นฟู ${ally.name} +25 HP (เหลือ ${ally.currentHp}/${ally.maxHp})`
+          });
+        });
+      }
+    });
+
+    const allUnits = [...team, ...enemies].filter(u => u.currentHp > 0).sort((a, b) => b.spd - a.spd);
+
+    for (const actor of allUnits) {
+      if (actor.currentHp <= 0) continue;
+      const allies = actor.side === "ally" ? team.filter(u => u.currentHp > 0) : enemies.filter(u => u.currentHp > 0);
+      const foes = actor.side === "ally" ? enemies.filter(u => u.currentHp > 0) : team.filter(u => u.currentHp > 0);
+      if (!foes.length) break;
+
+      const skill = actor.skills[Math.floor(Math.random() * actor.skills.length)];
+
+      // --- สกิลฮีล / มอบโล่ ---
+      if (skill.type.startsWith("heal") || skill.type === "shield_all" || skill.type === "shield") {
+        let healTargets = [];
+        if (skill.type === "heal_all" || skill.type === "shield_all") healTargets = allies;
+        else if (skill.type === "shield") healTargets = [actor];
+        else {
+          const lowest = [...allies].sort((a, b) => (a.currentHp / a.maxHp) - (b.currentHp / b.maxHp))[0];
+          healTargets = [lowest];
+        }
+
+        healTargets.forEach(t => {
+          if (skill.type.includes("shield")) {
+            const shieldAdd = Math.round((skill.type === "shield" ? actor.maxHp : actor.atk) * skill.mult);
+            t.shield += shieldAdd;
+            events.push({
+              type: "shield",
+              attackerId: actor.instanceId,
+              targetId: t.instanceId,
+              skillName: skill.name,
+              amount: shieldAdd,
+              targetHp: t.currentHp,
+              targetMaxHp: t.maxHp,
+              targetShield: t.shield,
+              log: `${actor.name} ใช้ ${skill.name} เพิ่มเกราะให้ ${t.name} +${shieldAdd} (HP: ${t.currentHp}/${t.maxHp})`
+            });
+          } else {
+            let healMult = skill.mult;
+            if (actor.charId === "lee_joohee") healMult *= 1.25;
+            if (actor.charId === "d_rank_healer" && t.currentHp < t.maxHp * 0.4) healMult *= 1.20;
+
+            const healAmt = Math.max(10, Math.round(actor.atk * healMult));
+            t.currentHp = Math.min(t.maxHp, t.currentHp + healAmt);
+            events.push({
+              type: "heal",
+              attackerId: actor.instanceId,
+              targetId: t.instanceId,
+              skillName: skill.name,
+              amount: healAmt,
+              targetHp: t.currentHp,
+              targetMaxHp: t.maxHp,
+              targetShield: t.shield,
+              log: `${actor.name} ใช้ ${skill.name} ฮีล ${t.name} +${healAmt} HP (เหลือ ${t.currentHp}/${t.maxHp})`
+            });
+
+            // พาสซีพ มิน บยองกู: ฮีลตัวเอง 25%
+            if (actor.charId === "min_byunggu" && actor.instanceId !== t.instanceId) {
+              const selfHeal = Math.round(healAmt * 0.25);
+              actor.currentHp = Math.min(actor.maxHp, actor.currentHp + selfHeal);
+              events.push({
+                type: "heal",
+                attackerId: actor.instanceId,
+                targetId: actor.instanceId,
+                skillName: "Saint's Grace (Passive)",
+                amount: selfHeal,
+                targetHp: actor.currentHp,
+                targetMaxHp: actor.maxHp,
+                targetShield: actor.shield,
+                log: `[พาสซีพ] ${actor.name} ฟื้นฟูตนเอง +${selfHeal} HP (เหลือ ${actor.currentHp}/${actor.maxHp})`
+              });
+            }
+          }
+        });
+        continue;
+      }
+
+      // --- สกิลโจมตี ---
+      const hitTargets = skill.type === "aoe" ? foes : [foes[Math.floor(Math.random() * foes.length)]];
+      hitTargets.forEach(target => {
+        if (target.currentHp <= 0) return;
+
+        let atkStat = skill.type === "def_dmg" ? actor.def : actor.atk;
+        if (skill.type === "buff_atk") actor.atk = Math.round(actor.atk * 1.30);
+        if (skill.type === "debuff_dmg") target.def = Math.round(target.def * 0.70);
+
+        let mult = skill.mult;
+        if (actor.charId === "shadow_infantry" && actor.currentHp < actor.maxHp * 0.5) mult *= 1.20;
+        if (actor.charId === "hwang_dongsuk" && target.currentHp < target.maxHp) mult *= 1.20;
+        if (actor.charId === "igris" && target.currentHp < target.maxHp * 0.5) mult *= 1.35;
+
+        let critChance = 0.15 + (skill.critBonus || 0) + (actor.charId === "goblin_scout" ? 0.15 : 0);
+        const isCrit = Math.random() < critChance;
+
+        let effectiveDef = target.def;
+        if (actor.charId === "cha_haein" && isCrit) effectiveDef *= 0.75;
+
+        let rawDmg = (atkStat * mult) - (effectiveDef * 0.45);
+        if (isCrit) rawDmg *= 1.5;
+
+        if (target.charId === "e_rank_hunter" && !target.passiveUsed) {
+          rawDmg *= 0.65;
+          target.passiveUsed = true;
+        }
+        if (target.charId === "shadow_knight") rawDmg *= 0.85;
+
+        const finalDmg = Math.max(5, Math.round(rawDmg));
+
+        let hpLoss = finalDmg;
+        if (target.shield > 0) {
+          if (target.shield >= finalDmg) {
+            target.shield -= finalDmg;
+            hpLoss = 0;
+          } else {
+            hpLoss = finalDmg - target.shield;
+            target.shield = 0;
+          }
+        }
+        target.currentHp = Math.max(0, target.currentHp - hpLoss);
+
+        events.push({
+          type: "damage",
+          attackerId: actor.instanceId,
+          targetId: target.instanceId,
+          skillName: skill.name,
+          amount: finalDmg,
+          isCrit,
+          targetHp: target.currentHp,
+          targetMaxHp: target.maxHp,
+          targetShield: target.shield,
+          log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${isCrit ? " (CRIT!)" : ""} (เหลือ ${target.currentHp}/${target.maxHp})`
+        });
+
+        // ดูดเลือด (Lifesteal / Beru / Sung Jinwoo)
+        if (skill.type === "lifesteal" || actor.charId === "beru" || actor.charId === "sung_jinwoo") {
+          const drainRate = skill.type === "lifesteal" ? 0.30 : actor.charId === "beru" ? 0.20 : 0.15;
+          const drainAmt = Math.max(1, Math.round(finalDmg * drainRate));
+          actor.currentHp = Math.min(actor.maxHp, actor.currentHp + drainAmt);
+          events.push({
+            type: "heal",
+            attackerId: actor.instanceId,
+            targetId: actor.instanceId,
+            skillName: "ดูดกลืนพลัง",
+            amount: drainAmt,
+            targetHp: actor.currentHp,
+            targetMaxHp: actor.maxHp,
+            targetShield: actor.shield,
+            log: `${actor.name} ดูดเลือด +${drainAmt} HP (เหลือ ${actor.currentHp}/${actor.maxHp})`
+          });
+        }
+
+        // สะท้อนดาเมจ (แทงค์)
+        if (target.charId === "tank_bear" && finalDmg > 0) {
+          const refDmg = Math.max(1, Math.round(finalDmg * 0.20));
+          actor.currentHp = Math.max(0, actor.currentHp - refDmg);
+          events.push({
+            type: "damage",
+            attackerId: target.instanceId,
+            targetId: actor.instanceId,
+            skillName: "Unbreakable Hide (สะท้อน)",
+            amount: refDmg,
+            isCrit: false,
+            targetHp: actor.currentHp,
+            targetMaxHp: actor.maxHp,
+            targetShield: actor.shield,
+            log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg} (เหลือ ${actor.currentHp}/${actor.maxHp})`
+          });
+        }
+      });
+    }
+  }
+
+  const win = enemies.every(e => e.currentHp <= 0);
+  return {
+    win,
+    initialAllies: team.map(a => ({ instanceId: a.instanceId, name: a.name, rarity: a.rarity, role: a.role, maxHp: a.maxHp, shield: a.shield })),
+    initialEnemies: enemies.map(e => ({ instanceId: e.instanceId, name: e.name, rarity: e.rarity, role: e.role, maxHp: e.maxHp, shield: e.shield })),
+    events
+  };
+}
+
+app.post("/api/dungeon/clear", requireAuth, (req,res) => {
+ const id=req.session.user.id;
+ const row=db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
+ const s=JSON.parse(row.data);
+ const floor=Math.max(1,Math.min(100,Number(s.floor)||1));
+
+ const battle = simulateDungeonBattle(s.hunters, floor);
+ let reward = { gold: 0, exp: 0, gems: 0 };
+
+ if (battle.win) {
+   reward = { gold: 100 + floor * 25, exp: 20 + floor * 8, gems: floor % 5 === 0 ? 5 : 2 };
+   s.gold += reward.gold;
+   s.gems += reward.gems;
+   s.exp += reward.exp;
+   while (s.exp >= s.level * 100) {
+     s.exp -= s.level * 100;
+     s.level++;
+     s.hunters.forEach(h => { h.level = (h.level || 1) + 1; });
+     s.rank = s.level >= 30 ? "S" : s.level >= 20 ? "A" : s.level >= 12 ? "B" : s.level >= 6 ? "C" : s.level >= 3 ? "D" : "E";
+   }
+   s.floor = Math.min(100, floor + 1);
+   db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s), id);
+ }
+
+ res.json({ win: battle.win, battle, reward, save: s });
+});
+
+app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
+server.listen(PORT,()=>console.log(`SHADOW HUNTER running on http://localhost:${PORT}`));
