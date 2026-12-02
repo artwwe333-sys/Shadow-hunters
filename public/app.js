@@ -6,7 +6,7 @@ let gates = [];
 const $ = (id) => document.getElementById(id);
 
 const DEFAULT_GATES = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "PERMADEATH", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 300000 },
+  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "PERMADEATH", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 3 },
   { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "PERMADEATH", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
   { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "HIGH RISK", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
   { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "BRUTAL", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
@@ -104,11 +104,15 @@ function renderCharacterSprite(theme, isEnemy = false) {
 
 function esc(s) {
   return String(s ?? "")
-    .replaceAll("&", "&")
-    .replaceAll("<", "<")
-    .replaceAll(">", ">")
-    .replaceAll('"', '"')
-    .replaceAll("'", "'");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function fmtNum(n) {
+  return Number(n || 0).toLocaleString();
 }
 
 async function api(url, options = {}) {
@@ -271,7 +275,7 @@ function renderGateCards() {
             <span class="gate-danger">${esc(g.danger)}</span>
           </div>
           <div class="gate-desc">${esc(g.subtitle)}</div>
-          <div class="gate-rew">+${g.goldBase}G · +${g.expBase} EXP · +${g.gemBase} Gems</div>
+          <div class="gate-rew">+${fmtNum(g.goldBase)}G · +${fmtNum(g.expBase)} EXP · +${fmtNum(g.gemBase)} Gems</div>
         </div>
       `;
     })
@@ -297,19 +301,19 @@ function render() {
   const gate = getCurrentGate();
   const teamLen = (save.team || []).length || Math.min(save.hunters.length, 4);
   $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
-  $("mainPower").textContent = save.hunters[0]?.power || 0;
+  $("mainPower").textContent = fmtNum(save.hunters[0]?.power || 0);
   $("teamCount").textContent = teamLen + "/4";
   $("homeFloor").textContent = gate.rank + "-Rank Gate";
-  $("deadCount").textContent = save.deadCount || 0;
+  $("deadCount").textContent = fmtNum(save.deadCount || 0);
   $("missionDungeonCount").textContent = ((save.gateIndex || 0) > 0 ? "1" : "0") + "/1";
   $("missionDungeonProgress").style.width = (save.gateIndex || 0) > 0 ? "100%" : "0%";
   $("missionSummonCount").textContent = (save.hunters.length > 1 ? "1" : "0") + "/1";
   $("missionSummonProgress").style.width = save.hunters.length > 1 ? "100%" : "0%";
-  $("level").textContent = save.level;
-  $("exp").textContent = save.exp + "/" + save.level * 100;
-  $("gold").textContent = save.gold.toLocaleString();
-  $("gems").textContent = save.gems;
-  $("hunterCount").textContent = save.hunters.length;
+  $("level").textContent = fmtNum(save.level);
+  $("exp").textContent = fmtNum(save.exp) + "/" + fmtNum(save.level * 100);
+  $("gold").textContent = fmtNum(save.gold);
+  $("gems").textContent = fmtNum(save.gems);
+  $("hunterCount").textContent = fmtNum(save.hunters.length);
   $("rank").textContent = save.rank;
   $("floor").textContent = gate.rank + "-Rank Gate";
 
@@ -487,7 +491,7 @@ function playGateAnimation(data, onFinish) {
         : "";
     if (data.win) {
       txt.style.color = "#4ade80";
-      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${data.reward.gold} Gold · +${data.reward.exp} EXP · +${data.reward.gems} Gems${deadText}`;
+      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${fmtNum(data.reward.gold)} Gold · +${fmtNum(data.reward.exp)} EXP · +${fmtNum(data.reward.gems)} Gems${deadText}`;
     } else {
       txt.style.color = "#f87171";
       txt.textContent = `💀 บุกเกตไม่สำเร็จ!${deadText}`;
@@ -525,7 +529,7 @@ $("clearDungeon").onclick = async () => {
       render();
       if (d.win) {
         toast(
-          `เคลียร์เกตสำเร็จ! +${d.reward.gold} Gold · +${d.reward.exp} EXP · +${d.reward.gems} Gems`
+          `เคลียร์เกตสำเร็จ! +${fmtNum(d.reward.gold)} Gold · +${fmtNum(d.reward.exp)} EXP · +${fmtNum(d.reward.gems)} Gems`
         );
       } else {
         toast("บุกเกตไม่สำเร็จ!");
