@@ -55,6 +55,14 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const RARITY_SELL_GOLD = {
+  R: 60,
+  SR: 160,
+  SSR: 420,
+  UR: 950,
+  SECRET: 2200
+};
+
 const CLASS_SKILLS = {
   "นักรบ": [
     { id: "cleave", name: "Cleave", type: "damage", mult: 1.35, desc: "ฟันรุนแรง 135% ATK" },
@@ -102,9 +110,13 @@ const CHARACTER_POOL = [
   { charId: "beru", name: "เบลลอน", rarity: "SSR", role: "นักฆ่า", theme: "beru", stats: { hp: 245, atk: 68, def: 31, spd: 25 }, passive: { name: "Predator", desc: "ดูดเลือด 20% ทุกโจมตี" } },
   { charId: "tank_bear", name: "แทงค์", rarity: "SSR", role: "แทงก์", theme: "bear", stats: { hp: 315, atk: 46, def: 50, spd: 14 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจ 20%" } },
   { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 240, atk: 54, def: 33, spd: 22 }, passive: { name: "Saint's Grace", desc: "ฮีลเพื่อนแล้วฮีลตัวเอง 25%" } },
-  { charId: "sung_jinwoo", name: "ซอง จินอู", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 370, atk: 92, def: 54, spd: 28 }, passive: { name: "Monarch's Domain", desc: "ATK ทีม +15% และดูดเลือด 15%" } },
+  { charId: "sung_jinwoo_awakened", name: "ซอง จินอู (ผู้เล่น)", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 370, atk: 92, def: 54, spd: 28 }, passive: { name: "System Awakening", desc: "ดูดเลือด 15% ทุกการโจมตี" } },
   { charId: "antares", name: "อันทเรส", rarity: "UR", role: "จอมเวท", theme: "dragon", stats: { hp: 390, atk: 98, def: 50, spd: 23 }, passive: { name: "Dragon's Fear", desc: "ลด DEF ศัตรู 20% ตั้งแต่ต้น" } },
-  { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 350, atk: 80, def: 50, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฮีลทั้งทีม 25 HP ทุกเทิร์น" } }
+  { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 350, atk: 80, def: 50, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฮีลทั้งทีม 25 HP ทุกเทิร์น" } },
+  // ตัวละครระดับลับ (SECRET) 3 ตัว
+  { charId: "secret_jinwoo_monarch", name: "ซอง จินอู (ราชันแห่งเงา)", rarity: "SECRET", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 460, atk: 122, def: 68, spd: 32 }, passive: { name: "Shadow Monarch's Authority", desc: "ดูดเลือด 25% และโจมตีคริติคอลแรงขึ้น" } },
+  { charId: "secret_architect", name: "สถาปนิกแห่งวิหาร", rarity: "SECRET", role: "จอมเวท", theme: "dragon", stats: { hp: 440, atk: 128, def: 64, spd: 29 }, passive: { name: "Trial of the Architect", desc: "ลด DEF ศัตรู 25% และเวททรงพลัง" } },
+  { charId: "secret_bellion", name: "เบลลอน (จอมพลเงาสูงสุด)", rarity: "SECRET", role: "นักรบ", theme: "beru", stats: { hp: 480, atk: 118, def: 74, spd: 30 }, passive: { name: "Marshal of Shadows", desc: "ดูดเลือด 20% และต้านทานดาเมจสูง" } }
 ];
 
 const EQUIP_TEMPLATES = [
@@ -119,20 +131,20 @@ const EQUIP_TEMPLATES = [
 ];
 
 const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · PERMADEATH", recPower: 140, mult: 1.0, goldBase: 120, expBase: 30, gemBase: 3 },
-  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · PERMADEATH", recPower: 220, mult: 1.25, goldBase: 165, expBase: 40, gemBase: 4 },
-  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · PERMADEATH", recPower: 340, mult: 1.55, goldBase: 220, expBase: 52, gemBase: 5 },
-  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HIGH RISK", recPower: 500, mult: 1.9, goldBase: 290, expBase: 68, gemBase: 6 },
-  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · HIGH RISK", recPower: 720, mult: 2.35, goldBase: 380, expBase: 88, gemBase: 8 },
-  { rank: "C+", title: "C-Rank Gate #6", subtitle: "หุบเขาหินผาอสูร", danger: "TIER 6 · HIGH RISK", recPower: 920, mult: 2.68, goldBase: 445, expBase: 102, gemBase: 9 },
-  { rank: "B", title: "B-Rank Gate #7", subtitle: "ป้อมอัศวินมืด", danger: "TIER 7 · BRUTAL", recPower: 1150, mult: 3.05, goldBase: 530, expBase: 122, gemBase: 11 },
-  { rank: "B+", title: "B-Rank Gate #8", subtitle: "วิหารต้องสาป", danger: "TIER 8 · BRUTAL", recPower: 1450, mult: 3.55, goldBase: 660, expBase: 150, gemBase: 13 },
-  { rank: "A", title: "A-Rank Gate #9", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 9 · LETHAL", recPower: 1850, mult: 4.15, goldBase: 820, expBase: 182, gemBase: 16 },
-  { rank: "A+", title: "A-Rank Gate #10", subtitle: "ปราสาทเงาโลหิต", danger: "TIER 10 · LETHAL", recPower: 2250, mult: 4.7, goldBase: 990, expBase: 215, gemBase: 19 },
-  { rank: "S", title: "S-Rank / Red Gate #11", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 11 · RED GATE", recPower: 2700, mult: 5.3, goldBase: 1200, expBase: 260, gemBase: 23 },
-  { rank: "S+", title: "S-Rank Gate #12", subtitle: "เขตแดนมิติแตก", danger: "TIER 12 · RED GATE", recPower: 3200, mult: 5.95, goldBase: 1450, expBase: 305, gemBase: 27 },
-  { rank: "SS", title: "SS-Rank Gate #13", subtitle: "หอคอยราชันอสูร", danger: "TIER 13 · APOCALYPSE", recPower: 3750, mult: 6.65, goldBase: 1750, expBase: 360, gemBase: 32 },
-  { rank: "SSS", title: "SSS-Rank Monarch Gate #14", subtitle: "มิติราชันมังกร", danger: "TIER 14 · APOCALYPSE", recPower: 4400, mult: 7.5, goldBase: 2100, expBase: 430, gemBase: 38 }
+  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · HARD", recPower: 220, mult: 1.45, goldBase: 140, expBase: 36, gemBase: 4 },
+  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · HARD", recPower: 360, mult: 1.85, goldBase: 190, expBase: 48, gemBase: 5 },
+  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · HARD", recPower: 560, mult: 2.35, goldBase: 260, expBase: 64, gemBase: 6 },
+  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · VERY HARD", recPower: 820, mult: 2.95, goldBase: 340, expBase: 82, gemBase: 8 },
+  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · VERY HARD", recPower: 1180, mult: 3.7, goldBase: 440, expBase: 105, gemBase: 10 },
+  { rank: "C+", title: "C-Rank Gate #6", subtitle: "หุบเขาหินผาอสูร", danger: "TIER 6 · VERY HARD", recPower: 1520, mult: 4.35, goldBase: 530, expBase: 125, gemBase: 12 },
+  { rank: "B", title: "B-Rank Gate #7", subtitle: "ป้อมอัศวินมืด", danger: "TIER 7 · BRUTAL", recPower: 1950, mult: 5.1, goldBase: 640, expBase: 150, gemBase: 14 },
+  { rank: "B+", title: "B-Rank Gate #8", subtitle: "วิหารต้องสาป", danger: "TIER 8 · BRUTAL", recPower: 2450, mult: 5.95, goldBase: 790, expBase: 185, gemBase: 17 },
+  { rank: "A", title: "A-Rank Gate #9", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 9 · LETHAL", recPower: 3100, mult: 6.95, goldBase: 980, expBase: 225, gemBase: 20 },
+  { rank: "A+", title: "A-Rank Gate #10", subtitle: "ปราสาทเงาโลหิต", danger: "TIER 10 · LETHAL", recPower: 3800, mult: 8.05, goldBase: 1180, expBase: 265, gemBase: 24 },
+  { rank: "S", title: "S-Rank / Red Gate #11", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 11 · RED GATE", recPower: 4600, mult: 9.25, goldBase: 1420, expBase: 315, gemBase: 28 },
+  { rank: "S+", title: "S-Rank Gate #12", subtitle: "เขตแดนมิติแตก", danger: "TIER 12 · RED GATE", recPower: 5500, mult: 10.6, goldBase: 1700, expBase: 370, gemBase: 33 },
+  { rank: "SS", title: "SS-Rank Gate #13", subtitle: "หอคอยราชันอสูร", danger: "TIER 13 · APOCALYPSE", recPower: 6500, mult: 12.1, goldBase: 2050, expBase: 435, gemBase: 39 },
+  { rank: "SSS", title: "SSS-Rank Monarch Gate #14", subtitle: "มิติราชันมังกร", danger: "TIER 14 · APOCALYPSE", recPower: 7600, mult: 13.8, goldBase: 2450, expBase: 510, gemBase: 46 }
 ];
 
 const STORY_CHAPTERS = [
@@ -141,12 +153,12 @@ const STORY_CHAPTERS = [
     chapter: "บทที่ 1",
     title: "วิหารคู่ขนานคาร์เทนอน (Cartenon Temple)",
     subtitle: "เผชิญหน้ารูปปั้นเทพเจ้าแห่งการลงทัณฑ์และกฏแห่งวิหาร",
-    danger: "STORY · PERMADEATH",
-    recPower: 180,
-    mult: 1.2,
-    goldBase: 180,
-    expBase: 45,
-    gemBase: 6,
+    danger: "STORY · HARD",
+    recPower: 290,
+    mult: 1.7,
+    goldBase: 210,
+    expBase: 55,
+    gemBase: 7,
     enemyLabel: "ผู้พิทักษ์วิหารคาร์เทนอน"
   },
   {
@@ -154,12 +166,12 @@ const STORY_CHAPTERS = [
     chapter: "บทที่ 2",
     title: "การตื่นรู้ของระบบ & โจ๊บเควสต์",
     subtitle: "ฝ่าดงอสูรเอาชีวิตรอดเพื่อปลดล็อกพลังเงา",
-    danger: "STORY · PERMADEATH",
-    recPower: 420,
-    mult: 1.75,
-    goldBase: 290,
-    expBase: 72,
-    gemBase: 9,
+    danger: "STORY · VERY HARD",
+    recPower: 680,
+    mult: 2.65,
+    goldBase: 340,
+    expBase: 88,
+    gemBase: 11,
     enemyLabel: "อสูรเควสต์เปลี่ยนคลาส"
   },
   {
@@ -167,12 +179,12 @@ const STORY_CHAPTERS = [
     chapter: "บทที่ 3",
     title: "บัลลังก์แห่งคำสาป & อิกริสโลหิต",
     subtitle: "ดวลกับอัศวินผู้พิทักษ์บัลลังก์ในปราสาทเงา",
-    danger: "STORY · PERMADEATH",
-    recPower: 850,
-    mult: 2.55,
-    goldBase: 450,
-    expBase: 110,
-    gemBase: 13,
+    danger: "STORY · BRUTAL",
+    recPower: 1380,
+    mult: 4.05,
+    goldBase: 520,
+    expBase: 135,
+    gemBase: 16,
     enemyLabel: "อัศวินปราสาทเงา"
   },
   {
@@ -180,12 +192,12 @@ const STORY_CHAPTERS = [
     chapter: "บทที่ 4",
     title: "ปราสาทอสูรชั้นที่ 100 · ราชันปีศาจบารัน",
     subtitle: "ศึกชิงวิญญาณอสูรบนยอดหอคอยปราสาทอสูร",
-    danger: "STORY · HIGH RISK",
-    recPower: 1550,
-    mult: 3.65,
-    goldBase: 720,
-    expBase: 165,
-    gemBase: 18,
+    danger: "STORY · LETHAL",
+    recPower: 2500,
+    mult: 5.95,
+    goldBase: 840,
+    expBase: 200,
+    gemBase: 22,
     enemyLabel: "สมุนราชันปีศาจบารัน"
   },
   {
@@ -193,12 +205,12 @@ const STORY_CHAPTERS = [
     chapter: "บทที่ 5",
     title: "ยุทธการเกาะเจจู · ราชามดเบลลอน",
     subtitle: "รวมพลฮันเตอร์แรงก์ S ปะทะราชามดแห่งเกาะเจจู",
-    danger: "STORY · BRUTAL",
-    recPower: 2550,
-    mult: 5.0,
-    goldBase: 1150,
-    expBase: 245,
-    gemBase: 25,
+    danger: "STORY · RED GATE",
+    recPower: 4100,
+    mult: 8.35,
+    goldBase: 1350,
+    expBase: 295,
+    gemBase: 30,
     enemyLabel: "มดยักษ์เกาะเจจู"
   },
   {
@@ -207,22 +219,22 @@ const STORY_CHAPTERS = [
     title: "สงครามราชัน · ราชันมังกรอันทเรส",
     subtitle: "บทสรุปสงครามระหว่างราชันแห่งความตายและราชันมังกร",
     danger: "STORY · FINAL BOSS",
-    recPower: 3900,
-    mult: 6.8,
-    goldBase: 1850,
-    expBase: 380,
-    gemBase: 36,
+    recPower: 6400,
+    mult: 11.6,
+    goldBase: 2200,
+    expBase: 460,
+    gemBase: 44,
     enemyLabel: "กองทัพราชันมังกร"
   }
 ];
 
 const MISSION_TEMPLATES = [
-  { id: "m_gate_1", title: "บุกเกตให้สำเร็จ 1 ครั้ง", desc: "เคลียร์เกตใดก็ได้ 1 ครั้ง", statKey: "gatesCleared", target: 1, rewardGold: 180, rewardGems: 10 },
-  { id: "m_gate_5", title: "พิชิตเกตต่อเนื่อง 5 ครั้ง", desc: "เคลียร์เกตสะสมให้ครบ 5 ครั้ง", statKey: "gatesCleared", target: 5, rewardGold: 550, rewardGems: 30 },
-  { id: "m_story_2", title: "เดินเรื่อง Solo Leveling 2 บท", desc: "เคลียร์ด่านสตอรี่ให้ครบ 2 บท", statKey: "storyCleared", target: 2, rewardGold: 420, rewardGems: 20 },
-  { id: "m_summon_3", title: "อัญเชิญฮันเตอร์ 3 ครั้ง", desc: "ใช้แท่นอัญเชิญฮันเตอร์ให้ครบ 3 ครั้ง", statKey: "summonsDone", target: 3, rewardGold: 250, rewardGems: 15 },
-  { id: "m_arena_2", title: "คว้าชัยใน Arena PvP 2 ครั้ง", desc: "ชนะการประลอง Arena ให้ครบ 2 ครั้ง", statKey: "arenaWins", target: 2, rewardGold: 320, rewardGems: 15 },
-  { id: "m_lvup_2", title: "ฝึกฝนฮันเตอร์ 2 ครั้ง", desc: "อัพเลเวลฮันเตอร์สะสมให้ครบ 2 ครั้ง", statKey: "levelUpsDone", target: 2, rewardGold: 220, rewardGems: 10 }
+  { id: "m_gate_1", title: "บุกเกตให้สำเร็จ 1 ครั้ง", desc: "เคลียร์เกตใดก็ได้ 1 ครั้ง", statKey: "gatesCleared", target: 1, rewardGold: 200, rewardGems: 12 },
+  { id: "m_gate_5", title: "พิชิตเกตต่อเนื่อง 5 ครั้ง", desc: "เคลียร์เกตสะสมให้ครบ 5 ครั้ง", statKey: "gatesCleared", target: 5, rewardGold: 650, rewardGems: 35 },
+  { id: "m_story_2", title: "เดินเรื่อง Solo Leveling 2 บท", desc: "เคลียร์ด่านสตอรี่ให้ครบ 2 บท", statKey: "storyCleared", target: 2, rewardGold: 480, rewardGems: 25 },
+  { id: "m_summon_3", title: "อัญเชิญฮันเตอร์ 3 ครั้ง", desc: "ใช้แท่นอัญเชิญฮันเตอร์ให้ครบ 3 ครั้ง", statKey: "summonsDone", target: 3, rewardGold: 280, rewardGems: 18 },
+  { id: "m_arena_2", title: "คว้าชัยใน Arena PvP 2 ครั้ง", desc: "ชนะการประลอง Arena ให้ครบ 2 ครั้ง", statKey: "arenaWins", target: 2, rewardGold: 360, rewardGems: 18 },
+  { id: "m_lvup_2", title: "ฝึกฝนฮันเตอร์ 2 ครั้ง", desc: "อัพเลเวลฮันเตอร์สะสมให้ครบ 2 ครั้ง", statKey: "levelUpsDone", target: 2, rewardGold: 250, rewardGems: 12 }
 ];
 
 const SHOP_ITEMS = [
@@ -233,11 +245,11 @@ const SHOP_ITEMS = [
 ];
 
 const DAILY_LOGIN_REWARDS = [
-  { day: 1, label: "วันที่ 1", gold: 200, gems: 20 },
-  { day: 2, label: "วันที่ 2", gold: 350, gems: 30 },
-  { day: 3, label: "วันที่ 3", gold: 500, gems: 45 },
-  { day: 4, label: "วันที่ 4", gold: 750, gems: 60 },
-  { day: 5, label: "วันที่ 5", gold: 1200, gems: 100 }
+  { day: 1, label: "วันที่ 1", gold: 220, gems: 25 },
+  { day: 2, label: "วันที่ 2", gold: 380, gems: 35 },
+  { day: 3, label: "วันที่ 3", gold: 550, gems: 50 },
+  { day: 4, label: "วันที่ 4", gold: 800, gems: 70 },
+  { day: 5, label: "วันที่ 5", gold: 1300, gems: 110 }
 ];
 
 function getEffectiveStats(h, inventory = []) {
@@ -283,11 +295,10 @@ function createEquipmentInstance(tpl) {
   };
 }
 
-function rollEquipment(rarityOverride = null) {
+// กาชาอุปกรณ์: UR 5%, SSR 15%, SR 30%, R 50%
+function rollEquipment() {
   const r = Math.random();
-  const rarity =
-    rarityOverride ||
-    (r < 0.08 ? "UR" : r < 0.24 ? "SSR" : r < 0.55 ? "SR" : "R");
+  const rarity = r < 0.05 ? "UR" : r < 0.20 ? "SSR" : r < 0.50 ? "SR" : "R";
   const pool = EQUIP_TEMPLATES.filter((x) => x.rarity === rarity);
   const tpl = pool[Math.floor(Math.random() * pool.length)] || EQUIP_TEMPLATES[0];
   return createEquipmentInstance(tpl);
@@ -332,7 +343,7 @@ function defaultSave() {
     level: 1,
     exp: 0,
     gold: 600,
-    gems: 80,
+    gems: 100,
     rank: "E",
     hunters: [starter],
     team: [starter.id],
@@ -340,7 +351,9 @@ function defaultSave() {
     gateIndex: 0,
     storyIndex: 0,
     deadCount: 0,
-    pity: 0,
+    ssrPity: 0,
+    urPity: 0,
+    autoSellMode: "NONE", // NONE | R | R_SR
     arenaWins: 0,
     gatesCleared: 0,
     storyCleared: 0,
@@ -394,6 +407,12 @@ function normalizeSave(raw) {
     s.team = s.hunters.slice(0, 4).map((h) => h.id);
   }
 
+  s.ssrPity = Number(s.ssrPity) || 0;
+  s.urPity = Number(s.urPity) || 0;
+  if (!["NONE", "R", "R_SR"].includes(s.autoSellMode)) {
+    s.autoSellMode = "NONE";
+  }
+
   s.gateIndex = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(s.gateIndex) || 0));
   s.storyIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(s.storyIndex) || 0));
   s.deadCount = Number(s.deadCount) || 0;
@@ -428,6 +447,7 @@ function getCatalogPayload(userId) {
     missions: MISSION_TEMPLATES,
     shopItems: SHOP_ITEMS,
     loginRewards: DAILY_LOGIN_REWARDS,
+    sellGoldMap: RARITY_SELL_GOLD,
     today: todayKey(),
     guild: getGuildForUser(userId)
   };
@@ -453,7 +473,7 @@ app.use(
   "/api",
   rateLimit({
     windowMs: 60_000,
-    limit: 220,
+    limit: 260,
     standardHeaders: true,
     legacyHeaders: false
   })
@@ -587,6 +607,46 @@ app.post("/api/hunter/levelup", requireAuth, (req, res) => {
       h.power = calcHunterPower(h, s.inventory);
       s.levelUpsDone = (s.levelUpsDone || 0) + 1;
       return { hunter: h };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/hunter/sell", requireAuth, (req, res) => {
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const hid = String(req.body.hunterId || "");
+      const idx = s.hunters.findIndex((x) => x.id === hid);
+      if (idx === -1) throw new Error("ไม่พบฮันเตอร์");
+      if (s.hunters.length <= 1) {
+        throw new Error("ไม่สามารถขายฮันเตอร์ตัวสุดท้ายในบัญชีได้");
+      }
+      const target = s.hunters[idx];
+      const goldGain = RARITY_SELL_GOLD[target.rarity] || 60;
+      s.hunters.splice(idx, 1);
+      s.team = (s.team || []).filter((id) => id !== hid);
+      if (s.team.length === 0 && s.hunters.length > 0) {
+        s.team = [s.hunters[0].id];
+      }
+      s.gold += goldGain;
+      return { soldHunter: target, goldGain };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/summon/autosell", requireAuth, (req, res) => {
+  try {
+    const mode = String(req.body.autoSellMode || "NONE");
+    if (!["NONE", "R", "R_SR"].includes(mode)) {
+      throw new Error("โหมดออโต้ขายไม่ถูกต้อง");
+    }
+    const out = loadAndSave(req.session.user.id, (s) => {
+      s.autoSellMode = mode;
     });
     res.json(out);
   } catch (e) {
@@ -816,31 +876,54 @@ app.post("/api/story/select", requireAuth, (req, res) => {
   }
 });
 
+// กาชาตัวละคร: UR 1%, SSR 5%, SR 24%, R 70%
+// การันตี SSR ทุก 50 ครั้ง, การันตี UR ทุก 100 ครั้ง
 app.post("/api/summon", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
       if (s.gems < 10) throw new Error("เพชรไม่เพียงพอ ต้องใช้ 10 เพชร");
       s.gems -= 10;
-      s.pity = (s.pity || 0) + 1;
-      const r = Math.random();
-      const rarity =
-        s.pity >= 35
-          ? "UR"
-          : r < 0.05
-          ? "UR"
-          : r < 0.18
-          ? "SSR"
-          : r < 0.45
-          ? "SR"
-          : "R";
+      s.ssrPity = (Number(s.ssrPity) || 0) + 1;
+      s.urPity = (Number(s.urPity) || 0) + 1;
+
+      let rarity = "R";
+      if (s.urPity >= 100) {
+        rarity = "UR";
+      } else if (s.ssrPity >= 50) {
+        rarity = "SSR";
+      } else {
+        const r = Math.random();
+        if (r < 0.01) rarity = "UR";
+        else if (r < 0.06) rarity = "SSR";
+        else if (r < 0.30) rarity = "SR";
+        else rarity = "R";
+      }
+
+      if (rarity === "UR") {
+        s.urPity = 0;
+        s.ssrPity = 0;
+      } else if (rarity === "SSR") {
+        s.ssrPity = 0;
+      }
+
       const pool = CHARACTER_POOL.filter((x) => x.rarity === rarity);
-      const template = pool[Math.floor(Math.random() * pool.length)];
+      const template = pool[Math.floor(Math.random() * pool.length)] || CHARACTER_POOL[0];
       const hero = createHunterInstance(template);
+      s.summonsDone = (s.summonsDone || 0) + 1;
+
+      const shouldAutoSell =
+        (s.autoSellMode === "R" && hero.rarity === "R") ||
+        (s.autoSellMode === "R_SR" && (hero.rarity === "R" || hero.rarity === "SR"));
+
+      if (shouldAutoSell && s.hunters.length >= 1) {
+        const autoGold = RARITY_SELL_GOLD[hero.rarity] || 60;
+        s.gold += autoGold;
+        return { hero, autoSold: true, autoGold };
+      }
+
       s.hunters.push(hero);
       if (s.team.length < 4) s.team.push(hero.id);
-      if (rarity === "UR" || rarity === "SSR") s.pity = 0;
-      s.summonsDone = (s.summonsDone || 0) + 1;
-      return { hero };
+      return { hero, autoSold: false, autoGold: 0 };
     });
     res.json(out);
   } catch (e) {
@@ -885,43 +968,38 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
       side: "enemy",
       charId: "mob",
       name: `${enemyLabel} Vanguard`,
-      rarity: mult >= 3 ? "SR" : "R",
+      rarity: mult >= 4 ? "SR" : "R",
       role: "นักรบ",
-      theme: mult >= 3 ? "shadow" : "goblin",
-      maxHp: Math.round(125 * mult),
-      currentHp: Math.round(125 * mult),
+      theme: mult >= 4 ? "shadow" : "goblin",
+      maxHp: Math.round(145 * mult),
+      currentHp: Math.round(145 * mult),
       shield: 0,
-      atk: Math.round(21 * mult),
-      def: Math.round(10 * mult),
-      spd: 11,
-      skills: [CLASS_SKILLS["นักรบ"][0]]
+      atk: Math.round(25 * mult),
+      def: Math.round(12 * mult),
+      spd: 12,
+      skills: [CLASS_SKILLS["นักรบ"][0], CLASS_SKILLS["นักรบ"][1]]
     },
     {
       instanceId: "enemy_1",
       side: "enemy",
       charId: "boss",
       name: `${enemyLabel} Commander`,
-      rarity: mult >= 3.5 ? "UR" : "SSR",
+      rarity: mult >= 5 ? "UR" : "SSR",
       role: "จอมเวท",
-      theme: mult >= 3.5 ? "dragon" : "brute",
-      maxHp: Math.round(195 * mult),
-      currentHp: Math.round(195 * mult),
+      theme: mult >= 5 ? "dragon" : "brute",
+      maxHp: Math.round(230 * mult),
+      currentHp: Math.round(230 * mult),
       shield: 0,
-      atk: Math.round(27 * mult),
-      def: Math.round(14 * mult),
-      spd: 14,
-      skills: [CLASS_SKILLS["นักรบ"][1], CLASS_SKILLS["จอมเวท"][0]]
+      atk: Math.round(33 * mult),
+      def: Math.round(17 * mult),
+      spd: 15,
+      skills: [CLASS_SKILLS["นักรบ"][2], CLASS_SKILLS["จอมเวท"][0]]
     }
   ];
 
-  if (team.some((a) => a.charId === "sung_jinwoo")) {
-    team.forEach((a) => {
-      a.atk = Math.round(a.atk * 1.15);
-    });
-  }
-  if (team.some((a) => a.charId === "antares")) {
+  if (team.some((a) => a.charId === "antares" || a.charId === "secret_architect")) {
     enemies.forEach((e) => {
-      e.def = Math.round(e.def * 0.8);
+      e.def = Math.round(e.def * 0.78);
     });
   }
 
@@ -1064,20 +1142,24 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
         }
 
         const critChance =
-          0.15 + (skill.critBonus || 0) + (actor.charId === "goblin_scout" ? 0.15 : 0);
+          0.15 +
+          (skill.critBonus || 0) +
+          (actor.charId === "goblin_scout" ? 0.15 : 0) +
+          (actor.charId === "secret_jinwoo_monarch" ? 0.2 : 0);
         const isCrit = Math.random() < critChance;
 
         let effectiveDef = target.def;
         if (actor.charId === "cha_haein" && isCrit) effectiveDef *= 0.75;
 
         let rawDmg = atkStat * mult - effectiveDef * 0.45;
-        if (isCrit) rawDmg *= 1.5;
+        if (isCrit) rawDmg *= actor.charId === "secret_jinwoo_monarch" ? 1.7 : 1.5;
 
         if (target.charId === "e_rank_hunter" && !target.passiveUsed) {
           rawDmg *= 0.65;
           target.passiveUsed = true;
         }
         if (target.charId === "shadow_knight") rawDmg *= 0.85;
+        if (target.charId === "secret_bellion") rawDmg *= 0.8;
 
         const finalDmg = Math.max(5, Math.round(rawDmg));
         let hpLoss = finalDmg;
@@ -1113,12 +1195,16 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
         if (
           skill.type === "lifesteal" ||
           actor.charId === "beru" ||
-          actor.charId === "sung_jinwoo"
+          actor.charId === "sung_jinwoo_awakened" ||
+          actor.charId === "secret_jinwoo_monarch" ||
+          actor.charId === "secret_bellion"
         ) {
           const drainRate =
             skill.type === "lifesteal"
               ? 0.3
-              : actor.charId === "beru"
+              : actor.charId === "secret_jinwoo_monarch"
+              ? 0.25
+              : actor.charId === "beru" || actor.charId === "secret_bellion"
               ? 0.2
               : 0.15;
           const drainAmt = Math.max(1, Math.round(finalDmg * drainRate));
@@ -1278,6 +1364,7 @@ app.post("/api/story/clear", requireAuth, (req, res) => {
       req.body && req.body.storyIndex !== undefined && req.body.storyIndex !== null
         ? Number(req.body.storyIndex)
         : null;
+    const repeatMode = Boolean(req.body && req.body.repeatMode);
 
     const out = loadAndSave(req.session.user.id, (s) => {
       if (s.hunters.length === 0) {
@@ -1316,10 +1403,12 @@ app.post("/api/story/clear", requireAuth, (req, res) => {
         s.gold += reward.gold;
         s.gems += reward.gems;
         grantExpAndRank(s, reward.exp);
-        if (s.storyIndex < STORY_CHAPTERS.length - 1) s.storyIndex++;
+        if (!repeatMode && s.storyIndex < STORY_CHAPTERS.length - 1) {
+          s.storyIndex++;
+        }
       }
 
-      return { win: battle.win, battle, reward, story: st };
+      return { win: battle.win, battle, reward, story: st, repeatMode };
     });
     res.json(out);
   } catch (e) {
@@ -1342,8 +1431,8 @@ app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
 
       const battle = simulateBattle(s, {
         title: "Daily Dungeon · หอคอยผลึกมานา",
-        danger: "DAILY · PERMADEATH",
-        mult: 1.55,
+        danger: "DAILY · VERY HARD",
+        mult: 2.35,
         allowPermadeath: true,
         enemyLabel: "ผู้พิทักษ์ดันเจี้ยน"
       });
@@ -1359,7 +1448,7 @@ app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
       let reward = { gold: 0, exp: 0, gems: 0 };
       let droppedEquip = null;
       if (battle.win) {
-        reward = { gold: 240, exp: 55, gems: 12 };
+        reward = { gold: 280, exp: 65, gems: 15 };
         s.gold += reward.gold;
         s.gems += reward.gems;
         grantExpAndRank(s, reward.exp);
@@ -1382,15 +1471,15 @@ app.post("/api/arena/fight", requireAuth, (req, res) => {
       if (s.hunters.length === 0) throw new Error("ต้องมีฮันเตอร์อย่างน้อย 1 ตัว");
       const battle = simulateBattle(s, {
         title: `Arena PvP · Bracket ${tier}`,
-        danger: "NO PERMADEATH (ปลอดภัย)",
-        mult: 0.9 + tier * 0.45,
+        danger: "NO PERMADEATH · HARD",
+        mult: 1.35 + tier * 0.85,
         allowPermadeath: false,
         enemyLabel: `Rival Hunter #${tier}`
       });
       let reward = { gold: 0, exp: 0, gems: 0 };
       if (battle.win) {
         s.arenaWins = (s.arenaWins || 0) + 1;
-        reward = { gold: 150 * tier, exp: 35 * tier, gems: 5 * tier };
+        reward = { gold: 180 * tier, exp: 45 * tier, gems: 6 * tier };
         s.gold += reward.gold;
         s.gems += reward.gems;
         grantExpAndRank(s, reward.exp);
