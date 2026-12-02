@@ -119,16 +119,16 @@ const EQUIP_TEMPLATES = [
 ];
 
 const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · PERMADEATH", mult: 1.0, goldBase: 120, expBase: 30, gemBase: 3 },
-  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · PERMADEATH", mult: 1.2, goldBase: 160, expBase: 38, gemBase: 4 },
-  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · PERMADEATH", mult: 1.45, goldBase: 210, expBase: 48, gemBase: 5 },
-  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HIGH RISK", mult: 1.75, goldBase: 270, expBase: 60, gemBase: 6 },
-  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · HIGH RISK", mult: 2.1, goldBase: 340, expBase: 75, gemBase: 7 },
-  { rank: "B", title: "B-Rank Gate #6", subtitle: "ป้อมอัศวินมืด", danger: "TIER 6 · BRUTAL", mult: 2.55, goldBase: 440, expBase: 98, gemBase: 9 },
-  { rank: "B+", title: "B-Rank Gate #7", subtitle: "วิหารต้องสาป", danger: "TIER 7 · BRUTAL", mult: 3.1, goldBase: 560, expBase: 125, gemBase: 11 },
-  { rank: "A", title: "A-Rank Gate #8", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 8 · LETHAL", mult: 3.75, goldBase: 720, expBase: 160, gemBase: 14 },
-  { rank: "S", title: "S-Rank / Red Gate #9", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 9 · RED GATE", mult: 4.5, goldBase: 950, expBase: 210, gemBase: 18 },
-  { rank: "SSS", title: "SSS-Rank Monarch Gate #10", subtitle: "มิติราชันมังกร", danger: "TIER 10 · APOCALYPSE", mult: 5.6, goldBase: 1350, expBase: 300, gemBase: 25 }
+  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · PERMADEATH", recPower: 140, mult: 1.0, goldBase: 120, expBase: 30, gemBase: 3 },
+  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · PERMADEATH", recPower: 220, mult: 1.25, goldBase: 165, expBase: 40, gemBase: 4 },
+  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · PERMADEATH", recPower: 340, mult: 1.55, goldBase: 220, expBase: 52, gemBase: 5 },
+  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HIGH RISK", recPower: 500, mult: 1.9, goldBase: 290, expBase: 68, gemBase: 6 },
+  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · HIGH RISK", recPower: 720, mult: 2.35, goldBase: 380, expBase: 88, gemBase: 8 },
+  { rank: "B", title: "B-Rank Gate #6", subtitle: "ป้อมอัศวินมืด", danger: "TIER 6 · BRUTAL", recPower: 1020, mult: 2.9, goldBase: 500, expBase: 115, gemBase: 10 },
+  { rank: "B+", title: "B-Rank Gate #7", subtitle: "วิหารต้องสาป", danger: "TIER 7 · BRUTAL", recPower: 1420, mult: 3.55, goldBase: 660, expBase: 150, gemBase: 13 },
+  { rank: "A", title: "A-Rank Gate #8", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 8 · LETHAL", recPower: 1950, mult: 4.3, goldBase: 880, expBase: 195, gemBase: 17 },
+  { rank: "S", title: "S-Rank / Red Gate #9", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 9 · RED GATE", recPower: 2650, mult: 5.2, goldBase: 1180, expBase: 255, gemBase: 22 },
+  { rank: "SSS", title: "SSS-Rank Monarch Gate #10", subtitle: "มิติราชันมังกร", danger: "TIER 10 · APOCALYPSE", recPower: 3600, mult: 6.4, goldBase: 1600, expBase: 340, gemBase: 30 }
 ];
 
 const SHOP_ITEMS = [
@@ -145,11 +145,6 @@ const DAILY_LOGIN_REWARDS = [
   { day: 4, label: "วันที่ 4", gold: 750, gems: 60 },
   { day: 5, label: "วันที่ 5", gold: 1200, gems: 100 }
 ];
-
-function calcHunterPower(h, inventory = []) {
-  const eff = getEffectiveStats(h, inventory);
-  return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
-}
 
 function getEffectiveStats(h, inventory = []) {
   const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
@@ -169,6 +164,18 @@ function getEffectiveStats(h, inventory = []) {
     }
   }
   return { hp, atk, def, spd };
+}
+
+function calcHunterPower(h, inventory = []) {
+  const eff = getEffectiveStats(h, inventory);
+  return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
+}
+
+function calcTeamPower(s) {
+  const active = (s.team || [])
+    .map((id) => s.hunters.find((h) => h.id === id))
+    .filter(Boolean);
+  return active.reduce((sum, h) => sum + (h.power || calcHunterPower(h, s.inventory)), 0);
 }
 
 function createEquipmentInstance(tpl) {
@@ -380,6 +387,7 @@ function loadAndSave(userId, mutator) {
   s.hunters.forEach((h) => {
     h.power = calcHunterPower(h, s.inventory);
   });
+  s.teamPower = calcTeamPower(s);
   db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
     JSON.stringify(s),
     userId
@@ -438,6 +446,7 @@ app.get("/api/me", (req, res) => res.json({ user: req.session.user || null }));
 app.get("/api/save", requireAuth, (req, res) => {
   const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(req.session.user.id);
   const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  s.teamPower = calcTeamPower(s);
   res.json({ save: s, ...getCatalogPayload(req.session.user.id) });
 });
 
@@ -465,6 +474,7 @@ app.post("/api/hunter/levelup", requireAuth, (req, res) => {
       if (s.gold < costGold) throw new Error(`Gold ไม่พอ (ต้องใช้ ${costGold} Gold)`);
       s.gold -= costGold;
       h.level = (h.level || 1) + 1;
+      h.power = calcHunterPower(h, s.inventory);
       return { hunter: h };
     });
     res.json(out);
@@ -490,6 +500,7 @@ app.post("/api/equip/toggle", requireAuth, (req, res) => {
         });
         h.equipped[eq.slot] = eq.id;
       }
+      h.power = calcHunterPower(h, s.inventory);
       return { hunter: h };
     });
     res.json(out);
@@ -1049,12 +1060,23 @@ function grantExpAndRank(s, expGain) {
 
 app.post("/api/dungeon/clear", requireAuth, (req, res) => {
   try {
-    const gateInfo = getGateInfo(req.body.gateIndex ?? undefined);
+    const requestedIdx =
+      req.body && req.body.gateIndex !== undefined && req.body.gateIndex !== null
+        ? Number(req.body.gateIndex)
+        : null;
+
     const out = loadAndSave(req.session.user.id, (s) => {
       if (s.hunters.length === 0) {
         throw new Error("ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อน");
       }
-      s.gateIndex = gateInfo.gateIndex;
+      if (requestedIdx !== null && Number.isInteger(requestedIdx)) {
+        if (requestedIdx < 0 || requestedIdx >= GATE_TIERS.length) {
+          throw new Error("แรงก์เกตไม่ถูกต้อง");
+        }
+        s.gateIndex = requestedIdx;
+      }
+      const gateInfo = getGateInfo(s.gateIndex);
+
       const battle = simulateBattle(s, {
         title: gateInfo.title,
         danger: gateInfo.danger,
@@ -1086,7 +1108,7 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
         if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
       }
 
-      return { win: battle.win, battle, reward };
+      return { win: battle.win, battle, reward, gate: gateInfo };
     });
     res.json(out);
   } catch (e) {
