@@ -6,12 +6,12 @@ let gates = [];
 const $ = (id) => document.getElementById(id);
 
 const DEFAULT_GATES = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ถ้ำกอบลินและอสูรป่า", danger: "ปกติ", mult: 1.00, goldBase: 110, expBase: 25, gemBase: 2 },
-  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · สุสานโบราณ", danger: "เฝ้าระวัง", mult: 1.35, goldBase: 170, expBase: 40, gemBase: 3 },
-  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงา", danger: "อันตราย", mult: 1.80, goldBase: 250, expBase: 60, gemBase: 4 },
-  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง", mult: 2.40, goldBase: 360, expBase: 90, gemBase: 6 },
-  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต", mult: 3.20, goldBase: 520, expBase: 130, gemBase: 8 },
-  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE", mult: 4.30, goldBase: 800, expBase: 200, gemBase: 12 }
+  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "ปกติ (Permadeath)", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 3 },
+  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "เฝ้าระวัง (Permadeath)", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
+  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "อันตราย (Permadeath)", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
+  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง (Permadeath)", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
+  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต (Permadeath)", mult: 3.20, goldBase: 580, expBase: 140, gemBase: 9 },
+  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE (Permadeath)", mult: 4.30, goldBase: 900, expBase: 220, gemBase: 14 }
 ];
 
 function renderCharacterSprite(theme, isEnemy = false) {
@@ -140,7 +140,7 @@ async function api(url, options = {}) {
 function toast(t) {
   $("toast").textContent = t;
   $("toast").classList.add("show");
-  setTimeout(() => $("toast").classList.remove("show"), 2400);
+  setTimeout(() => $("toast").classList.remove("show"), 2600);
 }
 
 function setAuthMode(m) {
@@ -240,6 +240,10 @@ function renderTeamSlots() {
 function renderHunterCards() {
   const list = $("hunterList");
   if (!list || !save) return;
+  if (save.hunters.length === 0) {
+    list.innerHTML = `<div class="card" style="padding:14px;color:#f87171;">ฮันเตอร์ของคุณตายหมดแล้ว! ไปที่หน้า "อัญเชิญ" เพื่อรับฮันเตอร์ใหม่</div>`;
+    return;
+  }
   const teamSet = new Set(save.team || []);
   list.innerHTML = save.hunters
     .map((h) => {
@@ -316,10 +320,11 @@ function renderGateCards() {
 function render() {
   const gate = getCurrentGate();
   const teamLen = (save.team || []).length || Math.min(save.hunters.length, 4);
-  $("mainHunterName").textContent = save.hunters[0]?.name || "นักล่าใหม่";
+  $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
   $("mainPower").textContent = save.hunters[0]?.power || 0;
   $("teamCount").textContent = teamLen + " / 4";
   $("homeFloor").textContent = gate.rank + "-Rank Gate";
+  $("deadCount").textContent = save.deadCount || 0;
   $("missionDungeonCount").textContent = ((save.gateIndex || 0) > 0 ? "1" : "0") + "/1";
   $("missionDungeonProgress").style.width = (save.gateIndex || 0) > 0 ? "100%" : "0%";
   $("missionSummonCount").textContent = (save.hunters.length > 1 ? "1" : "0") + "/1";
@@ -402,14 +407,14 @@ function playGateAnimation(data, onFinish) {
   modal.innerHTML = `
     <div class="arena-stage">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;">🌀 บุก ${esc(data.battle.gate.title)} (${esc(
+        <h3 style="margin:0;">🌀 บุก ${esc(data.battle.gate.title)} · ${esc(
     data.battle.gate.danger
-  )})</h3>
+  )}</h3>
         <button id="skipBattleBtn" style="padding:5px 12px;border-radius:6px;border:none;background:#475569;color:#fff;cursor:pointer;">ข้าม</button>
       </div>
       <div class="battlefield">
         <div>
-          <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;">ทีมฮันเตอร์</div>
+          <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;">ทีมฮันเตอร์ (ตายถาวร!)</div>
           <div class="side-col">${data.battle.initialAllies
             .map((a) => renderFighter(a, false))
             .join("")}</div>
@@ -423,7 +428,7 @@ function playGateAnimation(data, onFinish) {
       </div>
       <div id="arenaLog"></div>
       <div id="arenaResultBar" style="margin-top:12px;text-align:center;display:none;">
-        <div id="arenaResultText" style="font-weight:bold;font-size:15px;margin-bottom:8px;"></div>
+        <div id="arenaResultText" style="font-weight:bold;font-size:14px;margin-bottom:8px;"></div>
         <button id="closeArenaBtn" class="primary" type="button">ยืนยันผล</button>
       </div>
     </div>
@@ -485,9 +490,12 @@ function playGateAnimation(data, onFinish) {
           pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
       }
       if (txt) {
-        txt.textContent = `${ev.targetHp}/${ev.targetMaxHp}${
-          ev.targetShield > 0 ? ` (+โล่ ${ev.targetShield})` : ""
-        }`;
+        txt.textContent =
+          ev.targetHp <= 0
+            ? "DEAD (ตายถาวร)"
+            : `${ev.targetHp}/${ev.targetMaxHp}${
+                ev.targetShield > 0 ? ` (+โล่ ${ev.targetShield})` : ""
+              }`;
       }
       if (ev.targetHp <= 0) {
         tgtCard.style.opacity = "0.35";
@@ -498,7 +506,13 @@ function playGateAnimation(data, onFinish) {
     const line = document.createElement("div");
     line.textContent = "• " + ev.log;
     line.style.color =
-      ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
+      ev.log.includes("ตายถาวร")
+        ? "#f87171"
+        : ev.type === "heal"
+        ? "#4ade80"
+        : ev.type === "shield"
+        ? "#38bdf8"
+        : "#f8fafc";
     logBox.appendChild(line);
     logBox.scrollTop = logBox.scrollHeight;
   };
@@ -508,12 +522,16 @@ function playGateAnimation(data, onFinish) {
     const bar = document.getElementById("arenaResultBar");
     const txt = document.getElementById("arenaResultText");
     bar.style.display = "block";
+    const deadText =
+      data.battle.deadHunterNames && data.battle.deadHunterNames.length
+        ? ` · ตายถาวร: ${data.battle.deadHunterNames.join(", ")}`
+        : "";
     if (data.win) {
       txt.style.color = "#4ade80";
-      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${data.reward.gold} Gold · +${data.reward.exp} EXP · +${data.reward.gems} Gems`;
+      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${data.reward.gold} Gold · +${data.reward.exp} EXP · +${data.reward.gems} Gems${deadText}`;
     } else {
       txt.style.color = "#f87171";
-      txt.textContent = "💀 บุกเกตไม่สำเร็จ! จัดทีมใหม่หรืออัญเชิญฮันเตอร์เพิ่ม";
+      txt.textContent = `💀 บุกเกตไม่สำเร็จ!${deadText}`;
     }
     document.getElementById("closeArenaBtn").onclick = () => {
       modal.remove();
