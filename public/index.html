@@ -3,20 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SHADOW HUNTER — Summon To Die UI</title>
+  <title>SHADOW HUNTER — Gate, Gear, Guild &amp; PvP</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- หน้า Login / Register -->
   <section id="auth" class="auth-shell">
     <div class="auth-panel">
       <div class="brand-row">
         <span class="skull-dot">☠</span>
         <div>
           <h1 class="brand-title">SHADOW HUNTER</h1>
-          <div class="brand-sub">PERMADEATH GATE & SUMMON RPG</div>
+          <div class="brand-sub">PERMADEATH GATES · GEAR · GUILD · ARENA</div>
         </div>
       </div>
 
@@ -40,7 +39,6 @@
     </div>
   </section>
 
-  <!-- หน้าหลักในเกม -->
   <section id="game" class="game-shell" hidden>
     <header class="hud-bar">
       <div class="hud-brand">
@@ -56,19 +54,19 @@
         <div class="res-pill"><span>EXP</span><strong id="exp">0/100</strong></div>
         <div class="res-pill gold"><span>GOLD</span><strong id="gold">0</strong></div>
         <div class="res-pill gem"><span>GEMS</span><strong id="gems">0</strong></div>
+        <div class="res-pill"><span>PVP WIN</span><strong id="arenaWins">0</strong></div>
         <div class="res-pill dead"><span>DEAD</span><strong id="deadCount">0</strong></div>
         <button type="button" id="logout" class="btn btn-ghost">ออก</button>
       </div>
     </header>
 
     <main class="main-grid">
-      <!-- คอลัมน์ซ้าย: กระดานจัดทีม 4 ช่อง + รายชื่อฮันเตอร์ที่รอดชีวิต -->
       <div class="left-col">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2>ACTIVE SQUAD (สูงสุด 4)</h2>
-              <p>คลิกช่องทีมเพื่อถอด หรือคลิกฮันเตอร์ด้านล่างเพื่อส่งลงสนาม · <b>ตายแล้วตายถาวร</b></p>
+              <p>คลิกฮันเตอร์เพื่อจัดทีม · ฮันเตอร์ที่ตายในเกตหรือดันเจี้ยนรายวันจะ <b>ตายถาวร</b></p>
             </div>
             <div class="head-actions">
               <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
@@ -82,50 +80,121 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ROSTER — ฮันเตอร์ในครอบครอง</h2>
-              <p>เลือกฮันเตอร์เข้าทีม (หัวหน้าทีม: <b id="mainHunterName">-</b> · ทีม <b id="teamCount">0/4</b>)</p>
+              <h2>ROSTER &amp; LEVEL UP</h2>
+              <p>หัวหน้าทีม: <b id="mainHunterName">-</b> · ทีม <b id="teamCount">0/4</b></p>
+            </div>
+            <div class="search-bar">
+              <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
+              <select id="filterRoleSelect">
+                <option value="ALL">ทุกคลาส</option>
+                <option value="นักรบ">นักรบ</option>
+                <option value="นักฆ่า">นักฆ่า</option>
+                <option value="แทงก์">แทงก์</option>
+                <option value="จอมเวท">จอมเวท</option>
+                <option value="ฮีลเลอร์">ฮีลเลอร์</option>
+              </select>
+              <select id="filterRaritySelect">
+                <option value="ALL">ทุกแรงก์</option>
+                <option value="UR">UR</option>
+                <option value="SSR">SSR</option>
+                <option value="SR">SR</option>
+                <option value="R">R</option>
+              </select>
             </div>
           </div>
           <div id="hunterList" class="roster-grid"></div>
         </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>EQUIPMENT &amp; GEAR GACHA</h2>
+              <p>คลิกอุปกรณ์เพื่อสวมใส่ให้ฮันเตอร์ในทีม (<b id="equipTargetLabel">-</b>)</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
+              <button type="button" id="rollEquipGoldBtn" class="btn btn-ghost">สุ่มอุปกรณ์ (250 Gold)</button>
+            </div>
+          </div>
+          <div id="equipBanner" class="summon-banner">เลือกฮันเตอร์ใน Roster เพื่อดู/สวมใส่อุปกรณ์</div>
+          <div id="equipList" class="roster-grid" style="margin-top:10px;"></div>
+        </section>
       </div>
 
-      <!-- คอลัมน์ขวา: แผงกาชา SUMMON + แผงบุกเกต GATE + แชทสมาคม -->
       <div class="right-col">
-        <section class="panel summon-panel">
+        <section class="panel">
           <div class="panel-head">
             <div>
               <h2>SUMMON ALTAR</h2>
-              <p>อัญเชิญฮันเตอร์สุ่มสกิล & พาสซีพ (ใช้ <b>10 Gems</b>)</p>
+              <p>อัญเชิญฮันเตอร์สุ่มสกิล &amp; พาสซีพ (ใช้ <b>10 Gems</b>)</p>
             </div>
             <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10)</button>
           </div>
           <div id="summonResult" class="summon-banner">กด SUMMON เพื่ออัญเชิญฮันเตอร์เข้าสู่กองกำลัง</div>
         </section>
 
-        <section class="panel gate-panel">
+        <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>GATE RAID — <span id="homeFloor">E-Rank Gate</span></h2>
-              <p>เกตปัจจุบัน: <b id="floor">E-Rank Gate</b> · พ่ายแพ้หรือ HP 0 = ตายถาวร</p>
+              <h2>GATE RAID — <span id="homeFloor">E-Rank Gate #1</span></h2>
+              <p>เกตปัจจุบัน: <b id="floor">E-Rank Gate #1</b> · 10 ระดับความยาก</p>
             </div>
-            <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
+            <div class="head-actions">
+              <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
+              <button type="button" id="autoGateBtn" class="btn btn-cyan">AUTO RAID</button>
+            </div>
           </div>
           <div id="gateCardsGrid" class="gate-list"></div>
         </section>
 
-        <section class="panel mission-panel">
-          <div class="mission-item">
-            <div class="mission-top"><span>อัญเชิญฮันเตอร์เพิ่ม</span><b id="missionSummonCount">0/1</b></div>
-            <div class="bar-bg"><div id="missionSummonProgress" class="bar-fill"></div></div>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>DAILY DUNGEON &amp; ARENA PVP</h2>
+              <p>ดันเจี้ยนรายวันเหลือ: <b id="dailyRunsLeft">3</b> ครั้ง · อารีน่า PvP <b>ไม่มีตายถาวร</b></p>
+            </div>
+            <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
           </div>
-          <div class="mission-item">
-            <div class="mission-top"><span>ก้าวสู่เกตถัดไป</span><b id="missionDungeonCount">0/1</b></div>
-            <div class="bar-bg"><div id="missionDungeonProgress" class="bar-fill"></div></div>
-          </div>
+          <div id="arenaGrid" class="gate-list"></div>
         </section>
 
-        <section class="panel chat-panel">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>DAILY LOGIN REWARD</h2>
+              <p>ล็อกอินต่อเนื่อง: <b id="loginStreak">0</b> วัน</p>
+            </div>
+            <button type="button" id="claimLoginBtn" class="btn btn-cyan">รับรางวัลวันนี้</button>
+          </div>
+          <div id="loginRewardList" class="login-strip"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>SHOP — ร้านค้าสมาคม</h2>
+              <p>ใช้ Gold ซื้อเพชร บัตรรีเซ็ตดันเจี้ยน หรือกล่องสุ่มอุปกรณ์</p>
+            </div>
+          </div>
+          <div id="shopList" class="gate-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>GUILD — ระบบกิล</h2>
+              <p id="guildStatusText">ยังไม่ได้สังกัดกิล</p>
+            </div>
+            <button type="button" id="donateGuildBtn" class="btn btn-cyan">บริจาค 200G</button>
+          </div>
+          <div class="guild-create-row">
+            <input id="guildNameInput" type="text" maxlength="20" placeholder="ตั้งชื่อกิลใหม่..." />
+            <button type="button" id="createGuildBtn" class="btn btn-crimson">สร้างกิล</button>
+          </div>
+          <div id="guildList" class="guild-list"></div>
+        </section>
+
+        <section class="panel">
           <div class="chat-head">
             <b>GUILD CHAT</b>
             <span class="online-count">ออนไลน์: <span id="onlineList">กำลังโหลด...</span></span>
