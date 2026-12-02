@@ -1,5 +1,5 @@
-let authMode="login",save=null,socket=null,gates=[];
-const $=id=>document.getElementById(id);
+let authMode = "login", save = null, socket = null, gates = [], toastTimer = null, isBattling = false;
+const $ = id => document.getElementById(id);
 
 const DEFAULT_GATES = [
   { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ถ้ำกอบลินและอสูรป่า", danger: "ปกติ", mult: 1.00, goldBase: 110, expBase: 25, gemBase: 2 },
@@ -14,18 +14,18 @@ const DEFAULT_GATES = [
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
   const palettes = {
-    jinwoo:  { body: "#141829", trim: "#7c3aed", glow: "#a855f7", hair: "#1e1b4b", blade: "#c4b5fd" },
-    igris:   { body: "#7f1d1d", trim: "#ef4444", glow: "#f87171", hair: "#dc2626", blade: "#fca5a5" },
-    cha:     { body: "#f8fafc", trim: "#eab308", glow: "#fde047", hair: "#fef08a", blade: "#38bdf8" },
-    beru:    { body: "#1e1b4b", trim: "#6366f1", glow: "#818cf8", hair: "#312e81", blade: "#c084fc" },
-    dragon:  { body: "#450a0a", trim: "#f97316", glow: "#fb923c", hair: "#ea580c", blade: "#fdba74" },
-    shadow:  { body: "#0f172a", trim: "#8b5cf6", glow: "#a78bfa", hair: "#1e1b4b", blade: "#a78bfa" },
-    healer:  { body: "#ecfdf5", trim: "#10b981", glow: "#34d399", hair: "#065f46", blade: "#6ee7b7" },
-    healer_ur:{ body: "#f0fdf4", trim: "#22c55e", glow: "#4ade80", hair: "#facc15", blade: "#86efac" },
-    bear:    { body: "#451a03", trim: "#d97706", glow: "#fbbf24", hair: "#78350f", blade: "#fcd34d" },
-    goblin:  { body: "#14532d", trim: "#4ade80", glow: "#86efac", hair: "#166534", blade: "#cbd5e1" },
-    brute:   { body: "#334155", trim: "#f43f5e", glow: "#fb7185", hair: "#475569", blade: "#94a3b8" },
-    hunter_e:{ body: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc", hair: "#334155", blade: "#e2e8f0" }
+    jinwoo:    { body: "#141829", trim: "#7c3aed", glow: "#a855f7", hair: "#1e1b4b", blade: "#c4b5fd" },
+    igris:     { body: "#7f1d1d", trim: "#ef4444", glow: "#f87171", hair: "#dc2626", blade: "#fca5a5" },
+    cha:       { body: "#f8fafc", trim: "#eab308", glow: "#fde047", hair: "#fef08a", blade: "#38bdf8" },
+    beru:      { body: "#1e1b4b", trim: "#6366f1", glow: "#818cf8", hair: "#312e81", blade: "#c084fc" },
+    dragon:    { body: "#450a0a", trim: "#f97316", glow: "#fb923c", hair: "#ea580c", blade: "#fdba74" },
+    shadow:    { body: "#0f172a", trim: "#8b5cf6", glow: "#a78bfa", hair: "#1e1b4b", blade: "#a78bfa" },
+    healer:    { body: "#ecfdf5", trim: "#10b981", glow: "#34d399", hair: "#065f46", blade: "#6ee7b7" },
+    healer_ur: { body: "#f0fdf4", trim: "#22c55e", glow: "#4ade80", hair: "#facc15", blade: "#86efac" },
+    bear:      { body: "#451a03", trim: "#d97706", glow: "#fbbf24", hair: "#78350f", blade: "#fcd34d" },
+    goblin:    { body: "#14532d", trim: "#4ade80", glow: "#86efac", hair: "#166534", blade: "#cbd5e1" },
+    brute:     { body: "#334155", trim: "#f43f5e", glow: "#fb7185", hair: "#475569", blade: "#94a3b8" },
+    hunter_e:  { body: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc", hair: "#334155", blade: "#e2e8f0" }
   };
   const p = palettes[theme] || palettes.hunter_e;
 
@@ -44,8 +44,10 @@ function renderCharacterSprite(theme, isEnemy = false) {
 }
 
 // ฉีดสไตล์ตัวละครจริง สนามรบ และระบบเกต
-(function injectStyles(){
+(function injectStyles() {
+  if (document.getElementById("hunterCustomStyles")) return;
   const style = document.createElement("style");
+  style.id = "hunterCustomStyles";
   style.textContent = `
     .team-slot-bar {
       display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:12px 0;
@@ -53,8 +55,9 @@ function renderCharacterSprite(theme, isEnemy = false) {
     .team-slot {
       background:rgba(15,23,42,0.85); border:1px dashed #6366f1; border-radius:12px;
       padding:8px; min-height:92px; display:flex; flex-direction:column; align-items:center; justify-content:center;
-      text-align:center; font-size:12px; cursor:pointer;
+      text-align:center; font-size:12px; cursor:pointer; transition:.15s;
     }
+    .team-slot:hover { border-color:#a5b4fc; }
     .team-slot.filled { border-style:solid; border-color:#9b7bff; background:rgba(30,27,75,0.75); }
     .gate-grid {
       display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin:12px 0;
@@ -120,34 +123,85 @@ function renderCharacterSprite(theme, isEnemy = false) {
   document.head.appendChild(style);
 })();
 
-async function api(url,options={}){const r=await fetch(url,{headers:{"Content-Type":"application/json"},...options});const d=await r.json();if(!r.ok)throw new Error(d.error||"เกิดข้อผิดพลาด");return d}
-function toast(t){$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2400)}
-function setAuthMode(m){authMode=m;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.auth===m));$("authSubmit").textContent=m==="login"?"เข้าสู่ระบบ":"สมัครสมาชิก";$("password").autocomplete=m==="login"?"current-password":"new-password";$("authError").textContent=""}
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setAuthMode(b.dataset.auth));
-$("authForm").onsubmit=async e=>{e.preventDefault();$("authError").textContent="";try{await api("/api/"+authMode,{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});await enterGame()}catch(err){$("authError").textContent=err.message}};
+async function api(url, options = {}) {
+  const r = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
+  return d;
+}
 
-async function enterGame(){
-  const me=await api("/api/me");
-  if(!me.user){$("auth").hidden=false;$("game").hidden=true;return}
-  const data=await api("/api/save");
-  save=data.save;
-  gates=data.gates || DEFAULT_GATES;
-  $("auth").hidden=true;$("game").hidden=false;
-  $("userBadge").textContent=me.user.username;
-  $("welcome").textContent="ยินดีต้อนรับ "+me.user.username;
+function toast(t) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = t;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function setAuthMode(m) {
+  authMode = m;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.auth === m));
+  if ($("authSubmit")) $("authSubmit").textContent = m === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก";
+  if ($("password")) $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+  if ($("authError")) $("authError").textContent = "";
+}
+
+document.querySelectorAll(".tab").forEach(b => {
+  b.onclick = () => setAuthMode(b.dataset.auth);
+});
+
+if ($("authForm")) {
+  $("authForm").onsubmit = async e => {
+    e.preventDefault();
+    if ($("authError")) $("authError").textContent = "";
+    try {
+      await api("/api/" + authMode, {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("username")?.value || "",
+          password: $("password")?.value || ""
+        })
+      });
+      await enterGame();
+    } catch (err) {
+      if ($("authError")) $("authError").textContent = err.message;
+    }
+  };
+}
+
+async function enterGame() {
+  const me = await api("/api/me");
+  if (!me.user) {
+    if ($("auth")) $("auth").hidden = false;
+    if ($("game")) $("game").hidden = true;
+    return;
+  }
+  const data = await api("/api/save");
+  save = data.save;
+  gates = Array.isArray(data.gates) && data.gates.length ? data.gates : DEFAULT_GATES;
+
+  if ($("auth")) $("auth").hidden = true;
+  if ($("game")) $("game").hidden = false;
+  if ($("userBadge")) $("userBadge").textContent = me.user.username;
+  if ($("welcome")) $("welcome").textContent = "ยินดีต้อนรับ " + me.user.username;
+
   ensureCustomPanels();
   render();
   connectSocket();
 }
 
-function getCurrentGate(){
+function getCurrentGate() {
   const list = gates.length ? gates : DEFAULT_GATES;
   const idx = Math.max(0, Math.min(list.length - 1, Number(save?.gateIndex) || 0));
   return list[idx];
 }
 
 // สร้างส่วนจัดทีมเองและเลือกเกตบนหน้าที่มีอยู่โดยไม่ต้องแก้ HTML
-function ensureCustomPanels(){
+function ensureCustomPanels() {
   const hunterList = $("hunterList");
   if (hunterList && !$("teamBuilderBox")) {
     const box = document.createElement("div");
@@ -162,13 +216,19 @@ function ensureCustomPanels(){
       <div id="teamSlotsRow" class="team-slot-bar"></div>
     `;
     hunterList.parentNode.insertBefore(box, hunterList);
+
     $("saveTeamBtn").onclick = async () => {
       try {
-        const d = await api("/api/team", { method: "POST", body: JSON.stringify({ teamIds: save.team }) });
+        const d = await api("/api/team", {
+          method: "POST",
+          body: JSON.stringify({ teamIds: save.team || [] })
+        });
         save = d.save;
         render();
         toast("บันทึกการจัดทีมเรียบร้อยแล้ว");
-      } catch (e) { toast(e.message); }
+      } catch (e) {
+        toast(e.message);
+      }
     };
   }
 
@@ -186,9 +246,9 @@ function ensureCustomPanels(){
   }
 }
 
-function toggleHunterInTeam(hunterId){
+function toggleHunterInTeam(hunterId) {
   if (!save) return;
-  save.team = save.team || [];
+  save.team = Array.isArray(save.team) ? [...save.team] : [];
   const idx = save.team.indexOf(hunterId);
   if (idx >= 0) {
     if (save.team.length <= 1) return toast("ต้องมีฮันเตอร์ในทีมอย่างน้อย 1 ตัว");
@@ -201,19 +261,20 @@ function toggleHunterInTeam(hunterId){
   renderHunterCards();
 }
 
-function renderTeamSlots(){
+function renderTeamSlots() {
   const row = $("teamSlotsRow");
   if (!row || !save) return;
-  const activeTeam = (save.team || []).map(id => save.hunters.find(h => h.id === id)).filter(Boolean);
+  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
+  const activeTeam = (save.team || []).map(id => hunters.find(h => h.id === id)).filter(Boolean);
   let html = "";
   for (let i = 0; i < 4; i++) {
     const h = activeTeam[i];
     if (h) {
       html += `
-        <div class="team-slot filled" onclick="toggleHunterInTeam('${esc(h.id)}')">
+        <div class="team-slot filled" data-hunter-id="${esc(h.id)}">
           ${renderCharacterSprite(h.theme, false)}
           <b>${esc(h.name)}</b>
-          <small class="muted">[${esc(h.rarity)}] ${esc(h.role)}</small>
+          <small class="muted">[${esc(h.rarity || "")}] ${esc(h.role || "")}</small>
         </div>
       `;
     } else {
@@ -221,25 +282,31 @@ function renderTeamSlots(){
     }
   }
   row.innerHTML = html;
+  row.querySelectorAll(".team-slot.filled").forEach(el => {
+    el.onclick = () => toggleHunterInTeam(el.dataset.hunterId);
+  });
 }
 
-function renderHunterCards(){
+function renderHunterCards() {
   const list = $("hunterList");
   if (!list || !save) return;
+  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
   const teamSet = new Set(save.team || []);
-  list.innerHTML = save.hunters.map(h => {
+  list.innerHTML = hunters.map(h => {
     const inTeam = teamSet.has(h.id);
-    const skillText = h.skills ? h.skills.map(s => s.name).join(" / ") : "โจมตีพื้นฐาน";
+    const skillText = Array.isArray(h.skills) && h.skills.length
+      ? h.skills.map(s => s.name).join(" / ")
+      : "โจมตีพื้นฐาน";
     const passiveText = h.passive ? `★ ${h.passive.name}: ${h.passive.desc}` : "";
     return `
-      <div class="hunter card" style="flex-direction:column;align-items:stretch;gap:8px;cursor:pointer;${inTeam ? "border-color:#67e8f9;" : ""}" onclick="toggleHunterInTeam('${esc(h.id)}')">
+      <div class="hunter card" data-hunter-id="${esc(h.id)}" style="flex-direction:column;align-items:stretch;gap:8px;cursor:pointer;${inTeam ? "border-color:#67e8f9;" : ""}">
         <div style="display:flex;align-items:center;gap:10px;">
           <div style="width:62px;display:grid;place-items:center;">${renderCharacterSprite(h.theme, false)}</div>
           <div style="flex:1;">
             <b>${esc(h.name)} ${inTeam ? '<span style="color:#67e8f9;font-size:11px;">[ในทีม]</span>' : ""}</b>
-            <small style="display:block;">${esc(h.role)} · Lv.${h.level||1} · พลัง ${h.power||100}</small>
+            <small style="display:block;">${esc(h.role || "ฮันเตอร์")} · Lv.${esc(h.level || 1)} · พลัง ${esc(h.power || 100)}</small>
           </div>
-          <span class="rarity">${esc(h.rarity)}</span>
+          <span class="rarity">${esc(h.rarity || "E")}</span>
         </div>
         <div style="font-size:12px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.08);padding-top:4px;">
           <div><b>สกิล:</b> ${esc(skillText)}</div>
@@ -248,9 +315,13 @@ function renderHunterCards(){
       </div>
     `;
   }).join("");
+
+  list.querySelectorAll(".hunter.card").forEach(el => {
+    el.onclick = () => toggleHunterInTeam(el.dataset.hunterId);
+  });
 }
 
-function renderGateCards(){
+function renderGateCards() {
   const grid = $("gateCardsGrid");
   if (!grid || !save) return;
   const list = gates.length ? gates : DEFAULT_GATES;
@@ -267,92 +338,141 @@ function renderGateCards(){
       </div>
     `;
   }).join("");
+
   grid.querySelectorAll(".gate-card").forEach(el => {
     el.onclick = async () => {
       try {
-        const d = await api("/api/gate/select", { method: "POST", body: JSON.stringify({ gateIndex: Number(el.dataset.gateIdx) }) });
+        const d = await api("/api/gate/select", {
+          method: "POST",
+          body: JSON.stringify({ gateIndex: Number(el.dataset.gateIdx) })
+        });
         save = d.save;
         render();
-        toast(`เลือก ${d.gate.title} แล้ว`);
-      } catch (e) { toast(e.message); }
+        toast(`เลือก ${d.gate?.title || getCurrentGate().title} แล้ว`);
+      } catch (e) {
+        toast(e.message);
+      }
     };
   });
 }
 
-function render(){
+function render() {
+  if (!save) return;
+  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
   const gate = getCurrentGate();
-  const teamLen = (save.team || []).length || Math.min(save.hunters.length, 4);
-  $("mainHunterName").textContent=save.hunters[0]?.name||"นักล่าใหม่";
-  $("mainPower").textContent=save.hunters[0]?.power||0;
-  $("teamCount").textContent=teamLen+" / 4";
-  $("homeFloor").textContent=gate.rank + "-Rank Gate";
-  $("missionDungeonCount").textContent=((save.gateIndex||0)>0?"1":"0")+"/1";
-  $("missionDungeonProgress").style.width=((save.gateIndex||0)>0?"100%":"0%");
-  $("missionSummonCount").textContent=(save.hunters.length>1?"1":"0")+"/1";
-  $("missionSummonProgress").style.width=(save.hunters.length>1?"100%":"0%");
-  $("level").textContent=save.level;
-  $("exp").textContent=save.exp+" / "+(save.level*100)+" EXP";
-  $("gold").textContent=save.gold.toLocaleString();
-  $("gems").textContent=save.gems;
-  $("hunterCount").textContent=save.hunters.length;
-  $("rank").textContent=save.rank;
-  $("floor").textContent=gate.rank + "-Rank";
+  const teamLen = (save.team || []).length || Math.min(hunters.length, 4);
+  const level = Number(save.level) || 1;
+  const exp = Number(save.exp) || 0;
+  const gold = Number(save.gold) || 0;
+  const gems = Number(save.gems) || 0;
+
+  if ($("mainHunterName")) $("mainHunterName").textContent = hunters[0]?.name || "นักล่าใหม่";
+  if ($("mainPower")) $("mainPower").textContent = hunters[0]?.power || 0;
+  if ($("teamCount")) $("teamCount").textContent = teamLen + " / 4";
+  if ($("homeFloor")) $("homeFloor").textContent = gate.rank + "-Rank Gate";
+  if ($("missionDungeonCount")) $("missionDungeonCount").textContent = ((save.gateIndex || 0) > 0 ? "1" : "0") + "/1";
+  if ($("missionDungeonProgress")) $("missionDungeonProgress").style.width = ((save.gateIndex || 0) > 0 ? "100%" : "0%");
+  if ($("missionSummonCount")) $("missionSummonCount").textContent = (hunters.length > 1 ? "1" : "0") + "/1";
+  if ($("missionSummonProgress")) $("missionSummonProgress").style.width = (hunters.length > 1 ? "100%" : "0%");
+  if ($("level")) $("level").textContent = level;
+  if ($("exp")) $("exp").textContent = exp + " / " + (level * 100) + " EXP";
+  if ($("gold")) $("gold").textContent = gold.toLocaleString();
+  if ($("gems")) $("gems").textContent = gems;
+  if ($("hunterCount")) $("hunterCount").textContent = hunters.length;
+  if ($("rank")) $("rank").textContent = save.rank || "E";
+  if ($("floor")) $("floor").textContent = gate.rank + "-Rank";
 
   renderTeamSlots();
   renderHunterCards();
   renderGateCards();
 }
 
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&","<":"<",">":">",'"':""","'":"'"}[c]))}
-function showPage(p){document.querySelectorAll(".page").forEach(x=>x.hidden=x.id!=="page-"+p);document.querySelectorAll(".navbtn").forEach(x=>x.classList.toggle("active",x.dataset.page===p))}
-document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&",
+    "<": "<",
+    ">": ">",
+    '"': """,
+    "'": "'"
+  }[c]));
+}
 
-$("summonBtn").onclick=async()=>{
-  try{
-    const d=await api("/api/summon",{method:"POST",body:"{}"});
-    save=d.save;render();
-    const sk = d.hero.skills ? d.hero.skills.map(x=>x.name).join(", ") : "";
-    $("summonResult").textContent=`✦ [${d.hero.rarity}] ${d.hero.name} (${d.hero.role}) | สกิล: ${sk}`;
-    toast("อัญเชิญสำเร็จ");
-  }catch(e){toast(e.message)}
-};
+function showPage(p) {
+  document.querySelectorAll(".page").forEach(x => { x.hidden = x.id !== "page-" + p; });
+  document.querySelectorAll(".navbtn").forEach(x => x.classList.toggle("active", x.dataset.page === p));
+}
 
-function playGateAnimation(data, onFinish){
+document.querySelectorAll(".navbtn").forEach(b => {
+  b.onclick = () => showPage(b.dataset.page);
+});
+
+document.querySelectorAll("[data-goto]").forEach(b => {
+  b.onclick = () => showPage(b.dataset.goto);
+});
+
+if ($("summonBtn")) {
+  $("summonBtn").onclick = async () => {
+    const btn = $("summonBtn");
+    btn.disabled = true;
+    try {
+      const d = await api("/api/summon", { method: "POST", body: "{}" });
+      if (d.save) save = d.save;
+      render();
+      const sk = Array.isArray(d.hero?.skills) ? d.hero.skills.map(x => x.name).join(", ") : "";
+      if ($("summonResult")) {
+        $("summonResult").textContent = `✦ [${d.hero.rarity}] ${d.hero.name} (${d.hero.role}) | สกิล: ${sk}`;
+      }
+      toast("อัญเชิญสำเร็จ");
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+function playGateAnimation(data, onFinish) {
   const old = document.getElementById("battleArenaModal");
-  if(old) old.remove();
+  if (old) old.remove();
+
+  const battle = data?.battle || {};
+  const gate = battle.gate || getCurrentGate();
+  const initialAllies = Array.isArray(battle.initialAllies) ? battle.initialAllies : [];
+  const initialEnemies = Array.isArray(battle.initialEnemies) ? battle.initialEnemies : [];
+  const events = Array.isArray(battle.events) ? battle.events : [];
 
   const modal = document.createElement("div");
   modal.id = "battleArenaModal";
 
   const renderFighter = (u, isEnemy) => `
-    <div class="fighter-actor ${isEnemy ? "enemy" : ""}" id="unit_${u.instanceId}">
+    <div class="fighter-actor ${isEnemy ? "enemy" : ""}" id="unit_${esc(u.instanceId)}">
       ${renderCharacterSprite(u.theme, isEnemy)}
       <div style="font-weight:bold;font-size:12px;">${esc(u.name)}</div>
-      <div class="hp-track"><div class="hp-bar" id="hpfill_${u.instanceId}" style="width:100%;"></div></div>
-      <div class="hp-label" id="hptext_${u.instanceId}">${u.maxHp}/${u.maxHp}${u.shield>0?` (+โล่ ${u.shield})`:""}</div>
+      <div class="hp-track"><div class="hp-bar" id="hpfill_${esc(u.instanceId)}" style="width:100%;"></div></div>
+      <div class="hp-label" id="hptext_${esc(u.instanceId)}">${esc(u.maxHp)}/${esc(u.maxHp)}${(u.shield || 0) > 0 ? ` (+โล่ ${esc(u.shield)})` : ""}</div>
     </div>
   `;
 
   modal.innerHTML = `
     <div class="arena-stage">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;">🌀 บุก ${esc(data.battle.gate.title)} (${esc(data.battle.gate.danger)})</h3>
-        <button id="skipBattleBtn" style="padding:5px 12px;border-radius:6px;border:none;background:#475569;color:#fff;cursor:pointer;">ข้าม</button>
+        <h3 style="margin:0;">🌀 บุก ${esc(gate.title)} (${esc(gate.danger)})</h3>
+        <button id="skipBattleBtn" type="button" style="padding:5px 12px;border-radius:6px;border:none;background:#475569;color:#fff;cursor:pointer;">ข้าม</button>
       </div>
       <div class="battlefield">
         <div>
           <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;">ทีมฮันเตอร์</div>
-          <div class="side-col">${data.battle.initialAllies.map(a=>renderFighter(a,false)).join("")}</div>
+          <div class="side-col">${initialAllies.map(a => renderFighter(a, false)).join("")}</div>
         </div>
         <div>
           <div style="font-size:12px;color:#f87171;margin-bottom:6px;">อสูรในเกต</div>
-          <div class="side-col">${data.battle.initialEnemies.map(e=>renderFighter(e,true)).join("")}</div>
+          <div class="side-col">${initialEnemies.map(e => renderFighter(e, true)).join("")}</div>
         </div>
       </div>
       <div id="arenaLog"></div>
       <div id="arenaResultBar" style="margin-top:12px;text-align:center;display:none;">
         <div id="arenaResultText" style="font-weight:bold;font-size:15px;margin-bottom:8px;"></div>
-        <button id="closeArenaBtn" class="primary">ยืนยันผล</button>
+        <button id="closeArenaBtn" class="primary" type="button">ยืนยันผล</button>
       </div>
     </div>
   `;
@@ -360,118 +480,209 @@ function playGateAnimation(data, onFinish){
 
   const logBox = document.getElementById("arenaLog");
   let stopped = false;
+  let timerId = null;
+  let idx = 0;
 
   const spawnPopup = (unitId, text, color) => {
     const card = document.getElementById("unit_" + unitId);
-    if(!card) return;
+    if (!card) return;
     const p = document.createElement("div");
     p.className = "dmg-popup";
     p.style.color = color;
     p.textContent = text;
     card.appendChild(p);
-    setTimeout(()=>p.remove(), 850);
+    setTimeout(() => p.remove(), 850);
   };
 
-  const applyEvent = (ev) => {
+  const applyEvent = ev => {
+    if (!ev) return;
     const atkCard = document.getElementById("unit_" + ev.attackerId);
     const tgtCard = document.getElementById("unit_" + ev.targetId);
 
-    if(atkCard){
-      const atkClass = ev.attackerId.startsWith("enemy_") ? "anim-atk-enemy" : "anim-atk-ally";
+    if (atkCard) {
+      const atkClass = String(ev.attackerId || "").startsWith("enemy_") ? "anim-atk-enemy" : "anim-atk-ally";
       atkCard.classList.remove("anim-atk-ally", "anim-atk-enemy");
       void atkCard.offsetWidth;
       atkCard.classList.add(atkClass);
     }
 
-    if(tgtCard){
-      if(ev.type === "damage"){
+    if (tgtCard) {
+      if (ev.type === "damage") {
         tgtCard.classList.remove("anim-hit");
         void tgtCard.offsetWidth;
         tgtCard.classList.add("anim-hit");
         spawnPopup(ev.targetId, ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
-      } else if(ev.type === "heal"){
+      } else if (ev.type === "heal") {
         tgtCard.classList.remove("anim-heal");
         void tgtCard.offsetWidth;
         tgtCard.classList.add("anim-heal");
         spawnPopup(ev.targetId, `+${ev.amount} HP`, "#2ed573");
-      } else if(ev.type === "shield"){
+      } else if (ev.type === "shield") {
         spawnPopup(ev.targetId, `+โล่ ${ev.amount}`, "#38bdf8");
       }
 
-      const pct = Math.max(0, Math.min(100, (ev.targetHp / ev.targetMaxHp) * 100));
+      const maxHp = Math.max(1, Number(ev.targetMaxHp) || 1);
+      const curHp = Math.max(0, Number(ev.targetHp) || 0);
+      const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
       const fill = document.getElementById("hpfill_" + ev.targetId);
       const txt = document.getElementById("hptext_" + ev.targetId);
-      if(fill){
+      if (fill) {
         fill.style.width = pct + "%";
         fill.style.background = pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
       }
-      if(txt){
-        txt.textContent = `${ev.targetHp}/${ev.targetMaxHp}${ev.targetShield>0?` (+โล่ ${ev.targetShield})`:""}`;
+      if (txt) {
+        txt.textContent = `${curHp}/${maxHp}${(ev.targetShield || 0) > 0 ? ` (+โล่ ${ev.targetShield})` : ""}`;
       }
-      if(ev.targetHp <= 0){
+      if (curHp <= 0) {
         tgtCard.style.opacity = "0.35";
         tgtCard.style.filter = "grayscale(100%)";
       }
     }
 
-    const line = document.createElement("div");
-    line.textContent = "• " + ev.log;
-    line.style.color = ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
-    logBox.appendChild(line);
-    logBox.scrollTop = logBox.scrollHeight;
+    if (ev.log && logBox) {
+      const line = document.createElement("div");
+      line.textContent = "• " + ev.log;
+      line.style.color = ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
   };
 
   const finishBattle = () => {
     stopped = true;
+    clearTimeout(timerId);
+    const skipBtn = document.getElementById("skipBattleBtn");
+    if (skipBtn) skipBtn.disabled = true;
+
     const bar = document.getElementById("arenaResultBar");
     const txt = document.getElementById("arenaResultText");
-    bar.style.display = "block";
-    if(data.win){
-      txt.style.color = "#4ade80";
-      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${data.reward.gold} Gold · +${data.reward.exp} EXP · +${data.reward.gems} Gems`;
-    } else {
-      txt.style.color = "#f87171";
-      txt.textContent = "💀 บุกเกตไม่สำเร็จ! จัดทีมใหม่หรืออัญเชิญฮันเตอร์เพิ่ม";
+    if (bar && txt) {
+      bar.style.display = "block";
+      if (data.win) {
+        const rw = data.reward || {};
+        txt.style.color = "#4ade80";
+        txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${rw.gold || 0} Gold · +${rw.exp || 0} EXP · +${rw.gems || 0} Gems`;
+      } else {
+        txt.style.color = "#f87171";
+        txt.textContent = "💀 บุกเกตไม่สำเร็จ! จัดทีมใหม่หรืออัญเชิญฮันเตอร์เพิ่ม";
+      }
     }
-    document.getElementById("closeArenaBtn").onclick = () => {
-      modal.remove();
-      onFinish();
+
+    const closeBtn = document.getElementById("closeArenaBtn");
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        modal.remove();
+        onFinish();
+      };
+    }
+  };
+
+  const skipBtn = document.getElementById("skipBattleBtn");
+  if (skipBtn) {
+    skipBtn.onclick = () => {
+      if (stopped) return;
+      clearTimeout(timerId);
+      while (idx < events.length) {
+        applyEvent(events[idx++]);
+      }
+      finishBattle();
     };
-  };
+  }
 
-  document.getElementById("skipBattleBtn").onclick = () => {
-    if(stopped) return;
-    data.battle.events.forEach(applyEvent);
-    finishBattle();
-  };
-
-  let idx = 0;
   const step = () => {
-    if(stopped) return;
-    if(idx >= data.battle.events.length){
+    if (stopped) return;
+    if (idx >= events.length) {
       finishBattle();
       return;
     }
-    applyEvent(data.battle.events[idx++]);
-    setTimeout(step, 520);
+    applyEvent(events[idx++]);
+    timerId = setTimeout(step, 520);
   };
+
   step();
 }
 
-$("clearDungeon").onclick=async()=>{
-  try{
-    const d=await api("/api/dungeon/clear",{method:"POST",body:"{}"});
-    playGateAnimation(d, () => {
-      save=d.save;
-      render();
-      if(d.win) toast(`เคลียร์เกตสำเร็จ! +${d.reward.gold} Gold · +${d.reward.exp} EXP · +${d.reward.gems} Gems`);
-      else toast("บุกเกตไม่สำเร็จ!");
-    });
-  }catch(e){toast(e.message)}
-};
+if ($("clearDungeon")) {
+  $("clearDungeon").onclick = async () => {
+    if (isBattling) return;
+    const btn = $("clearDungeon");
+    isBattling = true;
+    btn.disabled = true;
+    try {
+      const d = await api("/api/dungeon/clear", { method: "POST", body: "{}" });
+      playGateAnimation(d, () => {
+        if (d.save) save = d.save;
+        render();
+        isBattling = false;
+        btn.disabled = false;
+        if (d.win) {
+          const rw = d.reward || {};
+          toast(`เคลียร์เกตสำเร็จ! +${rw.gold || 0} Gold · +${rw.exp || 0} EXP · +${rw.gems || 0} Gems`);
+        } else {
+          toast("บุกเกตไม่สำเร็จ!");
+        }
+      });
+    } catch (e) {
+      isBattling = false;
+      btn.disabled = false;
+      toast(e.message);
+    }
+  };
+}
 
-$("logout").onclick=async()=>{if(socket)socket.disconnect();await api("/api/logout",{method:"POST"});$("auth").hidden=false;$("game").hidden=true;$("userBadge").textContent="GUEST"};
-function connectSocket(){if(socket)socket.disconnect();socket=io();socket.on("online",users=>{$("onlineList").innerHTML=users.map(u=>`<div class="online-user">${esc(u)}</div>`).join("")||"ยังไม่มีนักล่าออนไลน์"});socket.on("chat",m=>addChat(m.username,m.text));socket.on("system",m=>addChat("SYSTEM",m.text))}
-function addChat(name,msg){const el=document.createElement("div");el.className="chat-line";const b=document.createElement("b");b.textContent=name+": ";el.append(b,document.createTextNode(msg));$("chatLog").append(el);$("chatLog").scrollTop=$("chatLog").scrollHeight}
-$("chatForm").onsubmit=e=>{e.preventDefault();const v=$("chatInput").value.trim();if(v&&socket){socket.emit("chat",v);$("chatInput").value=""}};
-api("/api/me").then(d=>{if(d.user)enterGame()}).catch(()=>{});
+if ($("logout")) {
+  $("logout").onclick = async () => {
+    if (socket) {
+      socket.disconnect();
+      socket = null;
+    }
+    await api("/api/logout", { method: "POST" }).catch(() => {});
+    save = null;
+    if ($("auth")) $("auth").hidden = false;
+    if ($("game")) $("game").hidden = true;
+    if ($("userBadge")) $("userBadge").textContent = "GUEST";
+  };
+}
+
+function connectSocket() {
+  if (typeof io !== "function") return;
+  if (socket) socket.disconnect();
+  socket = io();
+  socket.on("online", users => {
+    if ($("onlineList")) {
+      $("onlineList").innerHTML = (Array.isArray(users) && users.length)
+        ? users.map(u => `<div class="online-user">${esc(u)}</div>`).join("")
+        : "ยังไม่มีนักล่าออนไลน์";
+    }
+  });
+  socket.on("chat", m => addChat(m.username, m.text));
+  socket.on("system", m => addChat("SYSTEM", m.text));
+}
+
+function addChat(name, msg) {
+  const log = $("chatLog");
+  if (!log) return;
+  const el = document.createElement("div");
+  el.className = "chat-line";
+  const b = document.createElement("b");
+  b.textContent = name + ": ";
+  el.append(b, document.createTextNode(msg));
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+if ($("chatForm")) {
+  $("chatForm").onsubmit = e => {
+    e.preventDefault();
+    const input = $("chatInput");
+    const v = input?.value.trim();
+    if (v && socket) {
+      socket.emit("chat", v);
+      input.value = "";
+    }
+  };
+}
+
+api("/api/me").then(d => {
+  if (d.user) enterGame();
+}).catch(() => {});
