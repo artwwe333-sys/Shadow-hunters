@@ -60,6 +60,39 @@ document.querySelectorAll(".cat-btn").forEach((btn) => {
   btn.onclick = () => setCategory(btn.dataset.cat);
 });
 
+function getEffectiveStats(h, inventory = []) {
+  const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
+  const lvScale = 1 + ((h.level || 1) - 1) * 0.14;
+  let hp = Math.round(base.hp * lvScale);
+  let atk = Math.round(base.atk * lvScale);
+  let def = Math.round(base.def * lvScale);
+  const spd = base.spd || 12;
+
+  const equippedIds = [h.equipped?.weapon, h.equipped?.armor].filter(Boolean);
+  for (const eqId of equippedIds) {
+    const eq = inventory.find((x) => x.id === eqId);
+    if (eq && eq.stats) {
+      hp += Number(eq.stats.hp || 0);
+      atk += Number(eq.stats.atk || 0);
+      def += Number(eq.stats.def || 0);
+    }
+  }
+  return { hp, atk, def, spd };
+}
+
+function calcHunterPower(h, inventory = []) {
+  const eff = getEffectiveStats(h, inventory);
+  return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
+}
+
+function calcTeamPower() {
+  if (!save) return 0;
+  return (save.team || [])
+    .map((id) => save.hunters.find((h) => h.id === id))
+    .filter(Boolean)
+    .reduce((sum, h) => sum + (h.power || calcHunterPower(h, save.inventory)), 0);
+}
+
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
   const palettes = {
@@ -178,7 +211,7 @@ async function enterGame() {
 
 function getCurrentGate() {
   const idx = Math.max(0, Math.min(gates.length - 1, Number(save?.gateIndex) || 0));
-  return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "PERMADEATH" };
+  return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "PERMADEATH", recPower: 140 };
 }
 
 function toggleHunterInTeam(hunterId) {
@@ -211,7 +244,7 @@ async function levelUpHunter(hunterId, ev) {
     });
     save = d.save;
     render();
-    toast(`อัพเลเวล ${d.hunter.name} เป็น Lv.${d.hunter.level} แล้ว!`);
+    toast(`อัพเลเวล ${d.hunter.name} เป็น Lv.${d.hunter.level} (PWR ${fmtNum(d.hunter.power)}) แล้ว!`);
   } catch (e) {
     toast(e.message);
   }
@@ -227,7 +260,7 @@ async function toggleEquip(equipId) {
     });
     save = d.save;
     render();
-    toast(`อัปเดตอุปกรณ์ของ ${d.hunter.name} แล้ว`);
+    toast(`อัปเดตอุปกรณ์ของ ${d.hunter.name} (PWR ${fmtNum(d.hunter.power)}) แล้ว`);
   } catch (e) {
     toast(e.message);
   }
@@ -240,11 +273,12 @@ function renderTeamSlots() {
   for (let i = 0; i < 4; i++) {
     const h = activeTeam[i];
     if (h) {
+      const pwr = calcHunterPower(h, save.inventory);
       html += `
         <div class="squad-slot filled" onclick="toggleHunterInTeam('${esc(h.id)}')">
           ${renderCharacterSprite(h.theme, false)}
           <b>${esc(h.name)}</b>
-          <small>[${esc(h.rarity)}] Lv.${h.level || 1} · ${esc(h.role)}</small>
+          <small>[${esc(h.rarity)}] Lv.${h.level || 1} · PWR ${fmtNum(pwr)}</small>
         </div>
       `;
     } else {
@@ -277,6 +311,8 @@ function renderHunterCards() {
       const inTeam = teamSet.has(h.id);
       const isSel = selectedHunterId === h.id;
       const lvCost = (h.level || 1) * 100;
+      const eff = getEffectiveStats(h, save.inventory);
+      const pwr = calcHunterPower(h, save.inventory);
       const wName = save.inventory.find((x) => x.id === h.equipped?.weapon)?.name || "ไม่มี";
       const aName = save.inventory.find((x) => x.id === h.equipped?.armor)?.name || "ไม่มี";
       const skillText = h.skills ? h.skills.map((s) => s.name).join(" / ") : "โจมตีพื้นฐาน";
@@ -289,7 +325,8 @@ function renderHunterCards() {
                 <span>${esc(h.name)}</span>
                 ${inTeam ? '<span class="squad-tag">IN SQUAD</span>' : ""}
               </div>
-              <div class="card-sub">${esc(h.role)} · Lv.${h.level || 1} · PWR ${fmtNum(h.power)}</div>
+              <div class="card-sub">${esc(h.role)} · Lv.${h.level || 1} · <b>PWR ${fmtNum(pwr)}</b></div>
+              <div class="card-sub">HP ${fmtNum(eff.hp)} · ATK ${fmtNum(eff.atk)} · DEF ${fmtNum(eff.def)}</div>
             </div>
             <span class="rar-badge">${esc(h.rarity)}</span>
           </div>
@@ -310,7 +347,9 @@ function renderHunterCards() {
 
 function renderEquipment() {
   const target = save.hunters.find((x) => x.id === selectedHunterId) || save.hunters[0];
-  $("equipTargetLabel").textContent = target ? `${target.name} (Lv.${target.level || 1})` : "ไม่มี";
+  $("equipTargetLabel").textContent = target
+    ? `${target.name} (Lv.${target.level || 1} · PWR ${fmtNum(calcHunterPower(target, save.inventory))})`
+    : "ไม่มี";
 
   const equippedIds = new Set([target?.equipped?.weapon, target?.equipped?.armor].filter(Boolean));
   if (!save.inventory.length) {
@@ -342,17 +381,22 @@ function renderEquipment() {
 
 function renderGateCards() {
   const curIdx = Number(save.gateIndex || 0);
+  const tPower = calcTeamPower();
   $("gateCardsGrid").innerHTML = gates
-    .map((g, i) => `
-      <div class="gate-item ${i === curIdx ? "active" : ""}" data-gate-idx="${i}">
-        <div class="gate-item-top">
-          <b>${esc(g.title)}</b>
-          <span class="gate-danger">${esc(g.danger)}</span>
+    .map((g, i) => {
+      const rec = Number(g.recPower || Math.round(140 * g.mult));
+      const ready = tPower >= rec;
+      return `
+        <div class="gate-item ${i === curIdx ? "active" : ""}" data-gate-idx="${i}">
+          <div class="gate-item-top">
+            <b>${esc(g.title)}</b>
+            <span class="gate-danger">${esc(g.danger)}</span>
+          </div>
+          <div class="gate-desc">${esc(g.subtitle)} · พลังแนะนำ: <b style="color:${ready ? "#34d399" : "#fbbf24"};">${fmtNum(rec)}</b> ${ready ? "(พร้อม)" : "(เสี่ยง)"}</div>
+          <div class="gate-rew">+${fmtNum(g.goldBase)}G · +${fmtNum(g.expBase)} EXP · +${fmtNum(g.gemBase)} Gems</div>
         </div>
-        <div class="gate-desc">${esc(g.subtitle)} (คูณพลัง x${g.mult})</div>
-        <div class="gate-rew">+${fmtNum(g.goldBase)}G · +${fmtNum(g.expBase)} EXP · +${fmtNum(g.gemBase)} Gems</div>
-      </div>
-    `)
+      `;
+    })
     .join("");
 
   $("gateCardsGrid").querySelectorAll(".gate-item").forEach((el) => {
@@ -440,8 +484,15 @@ function renderGuild() {
 function render() {
   const gate = getCurrentGate();
   const teamLen = (save.team || []).length;
+  const tPower = calcTeamPower();
+  const mainPwr = save.hunters[0] ? calcHunterPower(save.hunters[0], save.inventory) : 0;
+
+  $("hudTeamPower").textContent = fmtNum(tPower);
+  $("teamPower").textContent = fmtNum(tPower);
+  $("gateTeamPower").textContent = fmtNum(tPower);
+  $("selectedGateRecPower").textContent = fmtNum(gate.recPower || Math.round(140 * (gate.mult || 1)));
   $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
-  $("mainPower").textContent = fmtNum(save.hunters[0]?.power || 0);
+  $("mainPower").textContent = fmtNum(mainPwr);
   $("teamCount").textContent = teamLen + "/4";
   $("homeFloor").textContent = gate.title;
   $("floor").textContent = gate.title;
@@ -710,7 +761,11 @@ function playBattleModal(data, onFinish) {
 }
 
 async function runGateOnce(animate = true) {
-  const d = await api("/api/dungeon/clear", { method: "POST", body: "{}" });
+  const curIdx = Number(save?.gateIndex || 0);
+  const d = await api("/api/dungeon/clear", {
+    method: "POST",
+    body: JSON.stringify({ gateIndex: curIdx })
+  });
   const commit = () => {
     save = d.save;
     if (!save.hunters.some((x) => x.id === selectedHunterId)) {
