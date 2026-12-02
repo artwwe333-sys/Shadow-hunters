@@ -32,7 +32,7 @@
     </header>
 
     <nav class="cat-nav" aria-label="หมวดหมู่ระบบ">
-      <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & อุปกรณ์</button>
+      <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & กระเป๋า</button>
       <button type="button" class="cat-btn" data-cat="summon">กาชาตัวละคร & อุปกรณ์</button>
       <button type="button" class="cat-btn" data-cat="gates">ศูนย์รวมด่าน & สตอรี่</button>
       <button type="button" class="cat-btn" data-cat="missions">ภารกิจ</button>
@@ -41,7 +41,7 @@
     </nav>
 
     <main class="cat-stage">
-      <!-- หมวด 1: กองกำลัง & สวมใส่อุปกรณ์ -->
+      <!-- หมวด 1: กองกำลัง & กระเป๋า (อุปกรณ์ / โพชั่น / วัตถุดิบ) -->
       <div class="cat-pane active" data-pane="squad">
         <section class="panel">
           <div class="panel-head">
@@ -52,7 +52,8 @@
             <div class="head-actions">
               <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
               <span class="mini-stat">ทีม: <b id="teamCount">0/4</b></span>
-              <button type="button" id="saveTeamBtn" class="btn btn-cyan">บันทึกทีม</button>
+              <button type="button" id="autoSquadBtn" class="btn btn-cyan">AUTO SQUAD (จัดทีมอัตโนมัติ)</button>
+              <button type="button" id="saveTeamBtn" class="btn btn-crimson">บันทึกทีม</button>
             </div>
           </div>
           <div id="teamSlotsRow" class="squad-grid"></div>
@@ -90,21 +91,53 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>EQUIPPED GEAR — สวมใส่ให้: <b id="equipTargetLabel">-</b></h2>
-              <p>คลิกอุปกรณ์เพื่อสวมใส่หรือถอดออก</p>
+              <h2>INVENTORY BAG — เป้าหมาย: <b id="equipTargetLabel">-</b></h2>
+              <p>แยกหมวดหมู่กระเป๋า: อุปกรณ์, โพชั่น และวัตถุดิบ</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="bagTabEquipBtn" class="btn btn-cyan">อุปกรณ์</button>
+              <button type="button" id="bagTabPotionBtn" class="btn btn-ghost">โพชั่น</button>
+              <button type="button" id="bagTabMatBtn" class="btn btn-ghost">วัตถุดิบ</button>
             </div>
           </div>
-          <div id="equipList" class="roster-grid"></div>
+
+          <div id="bagEquipSection">
+            <div class="search-bar" style="margin-bottom:10px;">
+              <input id="searchEquipInput" type="text" placeholder="ค้นหาชื่ออุปกรณ์..." />
+              <select id="filterEquipSlotSelect">
+                <option value="ALL">ทุกช่องสวมใส่</option>
+                <option value="weapon">อาวุธ (Weapon)</option>
+                <option value="armor">เกราะ (Armor)</option>
+              </select>
+              <select id="filterEquipRaritySelect">
+                <option value="ALL">ทุกแรงก์อุปกรณ์</option>
+                <option value="UR">UR</option>
+                <option value="SSR">SSR</option>
+                <option value="SR">SR</option>
+                <option value="R">R</option>
+              </select>
+              <button type="button" id="autoEquipBtn" class="btn btn-cyan">AUTO EQUIP (สวมอัตโนมัติ)</button>
+            </div>
+            <div id="equipList" class="roster-grid"></div>
+          </div>
+
+          <div id="bagPotionSection" style="display:none;">
+            <div id="potionList" class="roster-grid"></div>
+          </div>
+
+          <div id="bagMatSection" style="display:none;">
+            <div id="materialList" class="roster-grid"></div>
+          </div>
         </section>
       </div>
 
-      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร หรือ กาชาอุปกรณ์ + ออโต้ขายตอนสุ่ม -->
+      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร หรือ กาชาอุปกรณ์ + 1/10/50/100x + ออโต้สุ่ม + ออโต้ขาย -->
       <div class="cat-pane" data-pane="summon">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2>SELECT GACHA BANNER · เลือกตู้กาชา</h2>
-              <p>เลือกเปิดได้ทั้งกาชาตัวละคร และกาชาอุปกรณ์ (มีตัวละครลับ SECRET 3 ตัว)</p>
+              <p>เลือกเปิดได้ทั้งกาชาตัวละคร และกาชาอุปกรณ์ (สุ่มได้ 1, 10, 50, 100 ครั้ง)</p>
             </div>
             <div class="head-actions">
               <button type="button" id="pickCharacterGachaBtn" class="btn btn-crimson">เปิดกาชาตัวละคร</button>
@@ -117,34 +150,50 @@
           <div class="panel-head">
             <div>
               <h2>CHARACTER GACHA · กาชาตัวละคร</h2>
-              <p>
-                เรท: <b>UR 1% · SSR 5%</b> · การันตี SSR: <b id="ssrPityCount">0/50</b> · การันตี UR: <b id="urPityCount">0/100</b>
-              </p>
+              <p id="heroRatesLine">เรท: R 70% · SR 24% · SSR 5% · UR 1%</p>
+              <p>การันตี SSR: <b id="ssrPityCount">0/50</b> · การันตี UR: <b id="urPityCount">0/100</b></p>
             </div>
             <div class="head-actions">
               <select id="autoSellModeSelect">
-                <option value="NONE">ออโต้ขาย: ปิด</option>
-                <option value="R">ออโต้ขาย: แรงก์ R</option>
-                <option value="R_SR">ออโต้ขาย: แรงก์ R + SR</option>
+                <option value="NONE">ออโต้ขายตัว: ปิด</option>
+                <option value="R">ออโต้ขายตัว: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายตัว: แรงก์ R + SR</option>
               </select>
-              <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10 GEMS)</button>
+              <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(1)">สุ่ม 1x (10G)</button>
+              <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(10)">สุ่ม 10x (100G)</button>
+              <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(50)">สุ่ม 50x (500G)</button>
+              <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(100)">สุ่ม 100x (1,000G)</button>
+              <button type="button" id="autoSummonBtn" class="btn btn-cyan">AUTO SUMMON</button>
             </div>
           </div>
-          <div id="summonResult" class="summon-banner">กด SUMMON เพื่ออัญเชิญฮันเตอร์เข้าสู่กองกำลัง</div>
+          <div id="summonResult" class="summon-banner">กดสุ่ม 1x / 10x / 50x / 100x หรือ AUTO SUMMON เพื่ออัญเชิญฮันเตอร์</div>
         </section>
 
         <section id="equipGachaBox" class="panel" style="display:none;">
           <div class="panel-head">
             <div>
               <h2>GEAR GACHA · กาชาอุปกรณ์</h2>
-              <p>เรทอุปกรณ์: <b>UR 5%</b> · SSR 15% · SR 30% · R 50%</p>
+              <p id="equipRatesLine">เรทอุปกรณ์: R 50% · SR 30% · SSR 15% · UR 5%</p>
             </div>
             <div class="head-actions">
-              <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
-              <button type="button" id="rollEquipGoldBtn" class="btn btn-ghost">สุ่มอุปกรณ์ (250 Gold)</button>
+              <select id="autoSellEquipSelect">
+                <option value="NONE">ออโต้ขายอุปกรณ์: ปิด</option>
+                <option value="R">ออโต้ขายอุปกรณ์: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายอุปกรณ์: แรงก์ R + SR</option>
+              </select>
+              <button type="button" class="btn btn-cyan" onclick="rollGearBatch('gems', 1)">1x (10 Gems)</button>
+              <button type="button" class="btn btn-cyan" onclick="rollGearBatch('gems', 10)">10x (100 Gems)</button>
+              <button type="button" class="btn btn-cyan" onclick="rollGearBatch('gems', 50)">50x (500 Gems)</button>
+              <button type="button" class="btn btn-cyan" onclick="rollGearBatch('gems', 100)">100x (1,000 Gems)</button>
+              <button type="button" class="btn btn-ghost" onclick="rollGearBatch('gold', 1)">1x (250G)</button>
+              <button type="button" class="btn btn-ghost" onclick="rollGearBatch('gold', 10)">10x (2,500G)</button>
+              <button type="button" class="btn btn-ghost" onclick="rollGearBatch('gold', 50)">50x (12,500G)</button>
+              <button type="button" class="btn btn-ghost" onclick="rollGearBatch('gold', 100)">100x (25,000G)</button>
+              <button type="button" id="autoEquipGemBtn" class="btn btn-crimson">AUTO GEAR (GEMS)</button>
+              <button type="button" id="autoEquipGoldBtn" class="btn btn-ghost">AUTO GEAR (GOLD)</button>
             </div>
           </div>
-          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์เพื่อรับอาวุธหรือเกราะเข้าคลัง</div>
+          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์ 1x / 10x / 50x / 100x หรือ AUTO GEAR เพื่อรับอาวุธ/เกราะ</div>
         </section>
       </div>
 
@@ -154,7 +203,7 @@
           <div class="panel-head">
             <div>
               <h2>GATE RAID (14 ด่าน) — <span id="homeFloor">E-Rank Gate #1</span></h2>
-              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">220</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
+              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">170</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
@@ -169,7 +218,7 @@
           <div class="panel-head">
             <div>
               <h2>SOLO LEVELING STORY (6 บท) — <span id="activeStoryTitle">บทที่ 1</span></h2>
-              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">290</b></p>
+              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">220</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearStoryBtn" class="btn btn-crimson">ลุยด่านสตอรี่</button>
@@ -184,7 +233,7 @@
           <div class="panel-head">
             <div>
               <h2>DAILY DUNGEON · หอคอยผลึกมานา</h2>
-              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ความยากสูง · ชนะรับ Gold, Gems และดรอปอุปกรณ์</p>
+              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ชนะรับ Gold, Gems และดรอปอุปกรณ์</p>
             </div>
             <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
           </div>
