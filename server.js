@@ -93,12 +93,12 @@ const CHARACTER_POOL = [
 ];
 
 const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ถ้ำกอบลินและอสูรป่า", danger: "ปกติ", mult: 1.00, goldBase: 110, expBase: 25, gemBase: 2 },
-  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · สุสานโบราณ", danger: "เฝ้าระวัง", mult: 1.35, goldBase: 170, expBase: 40, gemBase: 3 },
-  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงา", danger: "อันตราย", mult: 1.80, goldBase: 250, expBase: 60, gemBase: 4 },
-  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง", mult: 2.40, goldBase: 360, expBase: 90, gemBase: 6 },
-  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต", mult: 3.20, goldBase: 520, expBase: 130, gemBase: 8 },
-  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE", mult: 4.30, goldBase: 800, expBase: 200, gemBase: 12 }
+  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "ปกติ (Permadeath)", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 3 },
+  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "เฝ้าระวัง (Permadeath)", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
+  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "อันตราย (Permadeath)", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
+  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง (Permadeath)", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
+  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต (Permadeath)", mult: 3.20, goldBase: 580, expBase: 140, gemBase: 9 },
+  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE (Permadeath)", mult: 4.30, goldBase: 900, expBase: 220, gemBase: 14 }
 ];
 
 function getGateInfo(gateIndex) {
@@ -137,11 +137,12 @@ function defaultSave() {
     level: 1,
     exp: 0,
     gold: 500,
-    gems: 60,
+    gems: 80,
     rank: "E",
     hunters: [starter],
     team: [starter.id],
     gateIndex: 0,
+    deadCount: 0,
     pity: 0
   };
 }
@@ -149,7 +150,7 @@ function defaultSave() {
 function normalizeSave(raw) {
   const base = defaultSave();
   const s = { ...base, ...(raw || {}) };
-  if (!Array.isArray(s.hunters) || s.hunters.length === 0) s.hunters = base.hunters;
+  if (!Array.isArray(s.hunters)) s.hunters = [];
   s.hunters = s.hunters.map((h, i) => {
     const tpl =
       CHARACTER_POOL.find((c) => c.charId === h.charId || c.name === h.name) ||
@@ -170,13 +171,16 @@ function normalizeSave(raw) {
   const validIds = new Set(s.hunters.map((h) => h.id));
   if (!Array.isArray(s.team)) s.team = [];
   s.team = s.team.filter((id) => validIds.has(id)).slice(0, 4);
-  if (s.team.length === 0) s.team = s.hunters.slice(0, 4).map((h) => h.id);
+  if (s.team.length === 0 && s.hunters.length > 0) {
+    s.team = s.hunters.slice(0, 4).map((h) => h.id);
+  }
   if (typeof s.gateIndex !== "number") {
     s.gateIndex = Math.max(
       0,
       Math.min(GATE_TIERS.length - 1, Math.floor(((Number(s.floor) || 1) - 1) / 3))
     );
   }
+  if (typeof s.deadCount !== "number") s.deadCount = 0;
   return s;
 }
 
@@ -217,7 +221,9 @@ io.on("connection", (socket) => {
     "online",
     [...new Map([...online.values()].map((x) => [x.userId, x.username])).values()]
   );
-  socket.emit("system", { text: `ยินดีต้อนรับ ${user.username} เข้าสู่สมาคมฮันเตอร์` });
+  socket.emit("system", {
+    text: `ยินดีต้อนรับ ${user.username} สู่ SUMMON TO DIE: GATE EDITION (ตายแล้วตายเลย!)`
+  });
   socket.on("chat", (msg) => {
     if (typeof msg !== "string") return;
     const clean = msg.trim().slice(0, 180);
@@ -369,6 +375,7 @@ function simulateGateBattle(s, gateInfo) {
     const lvScale = 1 + ((h.level || 1) - 1) * 0.12;
     const maxHp = Math.round(base.hp * lvScale);
     return {
+      hunterId: h.id,
       instanceId: "ally_" + idx,
       side: "ally",
       charId: h.charId || "default",
@@ -400,10 +407,10 @@ function simulateGateBattle(s, gateInfo) {
       rarity: gateInfo.rank === "S" ? "SR" : "R",
       role: "นักรบ",
       theme: gateInfo.rank === "S" ? "shadow" : "goblin",
-      maxHp: Math.round(120 * scale),
-      currentHp: Math.round(120 * scale),
+      maxHp: Math.round(125 * scale),
+      currentHp: Math.round(125 * scale),
       shield: 0,
-      atk: Math.round(19 * scale),
+      atk: Math.round(21 * scale),
       def: Math.round(10 * scale),
       spd: 11,
       skills: [CLASS_SKILLS["นักรบ"][0]]
@@ -416,11 +423,11 @@ function simulateGateBattle(s, gateInfo) {
       rarity: gateInfo.rank === "S" || gateInfo.rank === "A" ? "UR" : "SSR",
       role: "จอมเวท",
       theme: gateInfo.rank === "S" ? "dragon" : "brute",
-      maxHp: Math.round(185 * scale),
-      currentHp: Math.round(185 * scale),
+      maxHp: Math.round(195 * scale),
+      currentHp: Math.round(195 * scale),
       shield: 0,
-      atk: Math.round(25 * scale),
-      def: Math.round(13 * scale),
+      atk: Math.round(27 * scale),
+      def: Math.round(14 * scale),
       spd: 14,
       skills: [CLASS_SKILLS["นักรบ"][1], CLASS_SKILLS["จอมเวท"][0]]
     }
@@ -624,7 +631,9 @@ function simulateGateBattle(s, gateInfo) {
           targetShield: target.shield,
           log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${
             isCrit ? " (CRIT!)" : ""
-          } (${target.currentHp}/${target.maxHp})`
+          } (${target.currentHp}/${target.maxHp})${
+            target.side === "ally" && target.currentHp <= 0 ? " [ตายถาวร!]" : ""
+          }`
         });
 
         if (
@@ -666,13 +675,16 @@ function simulateGateBattle(s, gateInfo) {
             targetHp: actor.currentHp,
             targetMaxHp: actor.maxHp,
             targetShield: actor.shield,
-            log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg}`
+            log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg}${
+              actor.side === "ally" && actor.currentHp <= 0 ? " [ตายถาวร!]" : ""
+            }`
           });
         }
       });
     }
   }
 
+  const deadAllies = team.filter((a) => a.currentHp <= 0);
   const win = enemies.every((e) => e.currentHp <= 0);
   const mapUnit = (u) => ({
     instanceId: u.instanceId,
@@ -687,6 +699,8 @@ function simulateGateBattle(s, gateInfo) {
   return {
     win,
     gate: gateInfo,
+    deadHunterIds: deadAllies.map((a) => a.hunterId),
+    deadHunterNames: deadAllies.map((a) => a.name),
     initialAllies: team.map(mapUnit),
     initialEnemies: enemies.map(mapUnit),
     events
@@ -697,11 +711,27 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
   const id = req.session.user.id;
   const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
   const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  if (s.hunters.length === 0) {
+    return res
+      .status(400)
+      .json({ error: "ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อนบุกเกต" });
+  }
+
   const gateInfo = getGateInfo(s.gateIndex);
-
   const battle = simulateGateBattle(s, gateInfo);
-  let reward = { gold: 0, exp: 0, gems: 0 };
 
+  // กลไก Permadeath (ตายถาวรแบบ SUMMON TO DIE): ฮันเตอร์ที่ HP เหลือ 0 ถูกลบถาวร
+  if (battle.deadHunterIds.length > 0) {
+    const deadSet = new Set(battle.deadHunterIds);
+    s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
+    s.team = s.team.filter((tid) => !deadSet.has(tid));
+    s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+    if (s.team.length === 0 && s.hunters.length > 0) {
+      s.team = [s.hunters[0].id];
+    }
+  }
+
+  let reward = { gold: 0, exp: 0, gems: 0 };
   if (battle.win) {
     reward = {
       gold: gateInfo.goldBase,
@@ -731,11 +761,12 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
           : "E";
     }
     if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
-    db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
-      JSON.stringify(s),
-      id
-    );
   }
+
+  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
+    JSON.stringify(s),
+    id
+  );
 
   res.json({ win: battle.win, battle, reward, save: s });
 });
