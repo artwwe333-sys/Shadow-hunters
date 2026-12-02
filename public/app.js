@@ -2,13 +2,15 @@ let activeCategory = "squad";
 let save = null;
 let socket = null;
 let gates = [];
+let storyChapters = [];
+let missions = [];
 let shopItems = [];
 let loginRewards = [];
 let guildInfo = null;
 let guildBoard = [];
 let selectedHunterId = null;
-let autoRaidTimer = null;
-let autoRaidRunning = false;
+let repeatAutoTimer = null;
+let repeatAutoRunning = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,31 +98,33 @@ function calcTeamPower() {
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
   const palettes = {
-    jinwoo:    { body: "#141829", trim: "#7c3aed", glow: "#a855f7", hair: "#1e1b4b", blade: "#c4b5fd" },
-    igris:     { body: "#7f1d1d", trim: "#ef4444", glow: "#f87171", hair: "#dc2626", blade: "#fca5a5" },
-    cha:       { body: "#f8fafc", trim: "#eab308", glow: "#fde047", hair: "#fef08a", blade: "#38bdf8" },
-    beru:      { body: "#1e1b4b", trim: "#6366f1", glow: "#818cf8", hair: "#312e81", blade: "#c084fc" },
-    dragon:    { body: "#450a0a", trim: "#f97316", glow: "#fb923c", hair: "#ea580c", blade: "#fdba74" },
-    shadow:    { body: "#0f172a", trim: "#8b5cf6", glow: "#a78bfa", hair: "#1e1b4b", blade: "#a78bfa" },
-    healer:    { body: "#ecfdf5", trim: "#10b981", glow: "#34d399", hair: "#065f46", blade: "#6ee7b7" },
-    healer_ur: { body: "#f0fdf4", trim: "#22c55e", glow: "#4ade80", hair: "#facc15", blade: "#86efac" },
-    bear:      { body: "#451a03", trim: "#d97706", glow: "#fbbf24", hair: "#78350f", blade: "#fcd34d" },
-    goblin:    { body: "#14532d", trim: "#4ade80", glow: "#86efac", hair: "#166534", blade: "#cbd5e1" },
-    brute:     { body: "#334155", trim: "#f43f5e", glow: "#fb7185", hair: "#475569", blade: "#94a3b8" },
-    hunter_e:  { body: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc", hair: "#334155", blade: "#e2e8f0" }
+    jinwoo:    { body: "#11162a", trim: "#a855f7", glow: "#c084fc", hair: "#090d1a", blade: "#e9d5ff", aura: "#7c3aed" },
+    igris:     { body: "#7f1d1d", trim: "#f87171", glow: "#fb7185", hair: "#ef4444", blade: "#fecaca", aura: "#dc2626" },
+    cha:       { body: "#f8fafc", trim: "#facc15", glow: "#fde047", hair: "#fef08a", blade: "#38bdf8", aura: "#eab308" },
+    beru:      { body: "#1e1b4b", trim: "#818cf8", glow: "#a5b4fc", hair: "#312e81", blade: "#ddd6fe", aura: "#4f46e5" },
+    dragon:    { body: "#450a0a", trim: "#fb923c", glow: "#fdba74", hair: "#ea580c", blade: "#fed7aa", aura: "#c2410c" },
+    shadow:    { body: "#090d16", trim: "#8b5cf6", glow: "#a78bfa", hair: "#1e1b4b", blade: "#c4b5fd", aura: "#6d28d9" },
+    healer:    { body: "#ecfdf5", trim: "#34d399", glow: "#6ee7b7", hair: "#065f46", blade: "#a7f3d0", aura: "#10b981" },
+    healer_ur: { body: "#f0fdf4", trim: "#4ade80", glow: "#86efac", hair: "#facc15", blade: "#bbf7d0", aura: "#22c55e" },
+    bear:      { body: "#451a03", trim: "#fbbf24", glow: "#fcd34d", hair: "#78350f", blade: "#fef08a", aura: "#d97706" },
+    goblin:    { body: "#14532d", trim: "#4ade80", glow: "#86efac", hair: "#166534", blade: "#cbd5e1", aura: "#15803d" },
+    brute:     { body: "#334155", trim: "#fb7185", glow: "#fda4af", hair: "#475569", blade: "#e2e8f0", aura: "#e11d48" },
+    hunter_e:  { body: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc", hair: "#334155", blade: "#e2e8f0", aura: "#0284c7" }
   };
   const p = palettes[theme] || palettes.hunter_e;
+  const isMonarch = theme === "jinwoo" || theme === "dragon" || theme === "igris";
 
   return `
-    <svg class="char-sprite" viewBox="0 0 80 86" width="54" height="60" style="${flip}filter:drop-shadow(0 0 8px ${p.glow}66);">
-      <ellipse cx="40" cy="80" rx="22" ry="5" fill="rgba(0,0,0,0.45)"/>
-      <path d="M24 44 L56 44 L62 76 L18 76 Z" fill="${p.body}" stroke="${p.trim}" stroke-width="2"/>
-      <circle cx="40" cy="28" r="14" fill="#fde68a" stroke="${p.trim}" stroke-width="2"/>
-      <path d="M25 26 Q40 8 55 26 Q48 18 40 20 Q32 18 25 26 Z" fill="${p.hair}"/>
-      <circle cx="35" cy="29" r="2.2" fill="${p.glow}"/>
-      <circle cx="46" cy="29" r="2.2" fill="${p.glow}"/>
-      <rect x="61" y="20" width="4" height="44" rx="2" fill="${p.blade}"/>
-      <polygon points="63,10 58,22 68,22" fill="${p.glow}"/>
+    <svg class="char-sprite" viewBox="0 0 84 90" width="56" height="62" style="${flip}filter:drop-shadow(0 0 9px ${p.glow}77);">
+      <ellipse cx="42" cy="83" rx="24" ry="5" fill="${p.aura}44"/>
+      ${isMonarch ? `<path d="M18 42 L26 24 L42 34 L58 24 L66 42 Z" fill="none" stroke="${p.glow}" stroke-width="1.6" opacity="0.7"/>` : ""}
+      <path d="M22 45 L62 45 L68 79 L16 79 Z" fill="${p.body}" stroke="${p.trim}" stroke-width="2.2"/>
+      <circle cx="42" cy="29" r="14" fill="#fde68a" stroke="${p.trim}" stroke-width="2"/>
+      <path d="M26 27 Q42 7 58 27 Q49 18 42 21 Q35 18 26 27 Z" fill="${p.hair}"/>
+      <circle cx="37" cy="30" r="2.5" fill="${p.glow}"/>
+      <circle cx="48" cy="30" r="2.5" fill="${p.glow}"/>
+      <line x1="65" y1="18" x2="65" y2="66" stroke="${p.blade}" stroke-width="3.5" stroke-linecap="round"/>
+      <polygon points="65,8 59,20 71,20" fill="${p.glow}"/>
     </svg>
   `;
 }
@@ -195,6 +199,8 @@ async function enterGame() {
   const data = await api("/api/save");
   save = data.save;
   gates = data.gates || [];
+  storyChapters = data.storyChapters || [];
+  missions = data.missions || [];
   shopItems = data.shopItems || [];
   loginRewards = data.loginRewards || [];
   guildInfo = data.guild || null;
@@ -212,6 +218,11 @@ async function enterGame() {
 function getCurrentGate() {
   const idx = Math.max(0, Math.min(gates.length - 1, Number(save?.gateIndex) || 0));
   return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "PERMADEATH", recPower: 140 };
+}
+
+function getCurrentStory() {
+  const idx = Math.max(0, Math.min(storyChapters.length - 1, Number(save?.storyIndex) || 0));
+  return storyChapters[idx] || { chapter: "บทที่ 1", title: "วิหารคู่ขนานคาร์เทนอน", recPower: 180 };
 }
 
 function toggleHunterInTeam(hunterId) {
@@ -353,7 +364,7 @@ function renderEquipment() {
 
   const equippedIds = new Set([target?.equipped?.weapon, target?.equipped?.armor].filter(Boolean));
   if (!save.inventory.length) {
-    $("equipList").innerHTML = `<div class="equip-card"><small class="card-sub">ยังไม่มีอุปกรณ์ ลองกดสุ่มอุปกรณ์ด้านบน</small></div>`;
+    $("equipList").innerHTML = `<div class="equip-card"><small class="card-sub">ยังไม่มีอุปกรณ์ ไปที่หมวด "อัญเชิญ & อุปกรณ์" เพื่อสุ่มได้เลย</small></div>`;
     return;
   }
 
@@ -414,6 +425,83 @@ function renderGateCards() {
       }
     };
   });
+}
+
+function renderStoryCards() {
+  const curIdx = Number(save.storyIndex || 0);
+  const tPower = calcTeamPower();
+  $("storyCardsGrid").innerHTML = storyChapters
+    .map((st, i) => {
+      const rec = Number(st.recPower || 200);
+      const ready = tPower >= rec;
+      return `
+        <div class="gate-item ${i === curIdx ? "active" : ""}" data-story-idx="${i}">
+          <div class="gate-item-top">
+            <b>${esc(st.chapter)}: ${esc(st.title)}</b>
+            <span class="gate-danger">${esc(st.danger)}</span>
+          </div>
+          <div class="gate-desc">${esc(st.subtitle)} · พลังแนะนำ: <b style="color:${ready ? "#34d399" : "#fbbf24"};">${fmtNum(rec)}</b></div>
+          <div class="gate-rew">+${fmtNum(st.goldBase)}G · +${fmtNum(st.expBase)} EXP · +${fmtNum(st.gemBase)} Gems</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  $("storyCardsGrid").querySelectorAll(".gate-item").forEach((el) => {
+    el.onclick = async () => {
+      try {
+        const d = await api("/api/story/select", {
+          method: "POST",
+          body: JSON.stringify({ storyIndex: Number(el.dataset.storyIdx) })
+        });
+        save = d.save;
+        render();
+        toast(`เลือก ${d.story.chapter}: ${d.story.title} แล้ว`);
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+  });
+}
+
+function renderMissions() {
+  const claimedSet = new Set(save.claimedMissions || []);
+  $("missionList").innerHTML = missions
+    .map((m) => {
+      const cur = Number(save[m.statKey] || 0);
+      const done = cur >= m.target;
+      const claimed = claimedSet.has(m.id);
+      const statusText = claimed
+        ? "รับรางวัลแล้ว"
+        : done
+        ? `พร้อมรับ (${Math.min(cur, m.target)}/${m.target})`
+        : `ความคืบหน้า ${Math.min(cur, m.target)}/${m.target}`;
+      return `
+        <div class="gate-item ${done && !claimed ? "active" : ""}" onclick="claimMission('${esc(m.id)}')">
+          <div class="gate-item-top">
+            <b>${esc(m.title)}</b>
+            <span class="gate-danger" style="color:${claimed ? "#8b9bb8" : done ? "#34d399" : "#fbbf24"};">${esc(statusText)}</span>
+          </div>
+          <div class="gate-desc">${esc(m.desc)}</div>
+          <div class="gate-rew">รางวัล: +${fmtNum(m.rewardGold)}G · +${fmtNum(m.rewardGems)} Gems</div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function claimMission(missionId) {
+  try {
+    const d = await api("/api/missions/claim", {
+      method: "POST",
+      body: JSON.stringify({ missionId })
+    });
+    save = d.save;
+    render();
+    toast(`รับรางวัลภารกิจ "${d.claimed.title}": +${fmtNum(d.claimed.rewardGold)}G · +${fmtNum(d.claimed.rewardGems)} Gems`);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function renderArenaAndDaily() {
@@ -483,6 +571,7 @@ function renderGuild() {
 
 function render() {
   const gate = getCurrentGate();
+  const story = getCurrentStory();
   const teamLen = (save.team || []).length;
   const tPower = calcTeamPower();
   const mainPwr = save.hunters[0] ? calcHunterPower(save.hunters[0], save.inventory) : 0;
@@ -491,6 +580,9 @@ function render() {
   $("teamPower").textContent = fmtNum(tPower);
   $("gateTeamPower").textContent = fmtNum(tPower);
   $("selectedGateRecPower").textContent = fmtNum(gate.recPower || Math.round(140 * (gate.mult || 1)));
+  $("activeStoryTitle").textContent = `${story.chapter}: ${story.title}`;
+  $("selectedStoryLabel").textContent = `${story.chapter} — ${story.title}`;
+  $("selectedStoryRecPower").textContent = fmtNum(story.recPower || 200);
   $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
   $("mainPower").textContent = fmtNum(mainPwr);
   $("teamCount").textContent = teamLen + "/4";
@@ -509,6 +601,8 @@ function render() {
   renderHunterCards();
   renderEquipment();
   renderGateCards();
+  renderStoryCards();
+  renderMissions();
   renderArenaAndDaily();
   renderLoginAndShop();
   renderGuild();
@@ -760,11 +854,11 @@ function playBattleModal(data, onFinish) {
   step();
 }
 
-async function runGateOnce(animate = true) {
+async function runGateOnce(animate = true, repeatMode = false) {
   const curIdx = Number(save?.gateIndex || 0);
   const d = await api("/api/dungeon/clear", {
     method: "POST",
-    body: JSON.stringify({ gateIndex: curIdx })
+    body: JSON.stringify({ gateIndex: curIdx, repeatMode })
   });
   const commit = () => {
     save = d.save;
@@ -783,49 +877,64 @@ async function runGateOnce(animate = true) {
 
 $("clearDungeon").onclick = async () => {
   try {
-    const d = await runGateOnce(true);
+    const d = await runGateOnce(true, false);
     toast(d.win ? `เคลียร์เกตสำเร็จ! +${fmtNum(d.reward.gold)}G` : "บุกเกตไม่สำเร็จ!");
   } catch (e) {
     toast(e.message);
   }
 };
 
-function stopAutoRaid() {
-  autoRaidRunning = false;
-  clearTimeout(autoRaidTimer);
-  $("autoGateBtn").textContent = "AUTO RAID";
+function stopRepeatAuto() {
+  repeatAutoRunning = false;
+  clearTimeout(repeatAutoTimer);
+  $("repeatGateBtn").textContent = "REPEAT AUTO";
 }
 
-$("autoGateBtn").onclick = async () => {
-  if (autoRaidRunning) {
-    stopAutoRaid();
-    return toast("หยุด AUTO RAID แล้ว");
+$("repeatGateBtn").onclick = async () => {
+  if (repeatAutoRunning) {
+    stopRepeatAuto();
+    return toast("หยุดออโต้ด่านซ้ำแล้ว");
   }
-  autoRaidRunning = true;
-  $("autoGateBtn").textContent = "STOP AUTO";
-  toast("เริ่ม AUTO RAID ต่อเนื่อง");
+  repeatAutoRunning = true;
+  $("repeatGateBtn").textContent = "STOP REPEAT";
+  toast(`เริ่มออโต้ด่านซ้ำที่ ${getCurrentGate().title}`);
 
   const tick = async () => {
-    if (!autoRaidRunning) return;
+    if (!repeatAutoRunning) return;
     try {
-      const d = await runGateOnce(false);
+      const d = await runGateOnce(false, true);
       if (!d.win || (d.battle.deadHunterNames && d.battle.deadHunterNames.length > 0)) {
-        stopAutoRaid();
-        toast(d.battle.deadHunterNames?.length ? "หยุด AUTO RAID: มีฮันเตอร์ตายถาวร!" : "หยุด AUTO RAID: แพ้ในเกต");
+        stopRepeatAuto();
+        toast(d.battle.deadHunterNames?.length ? "หยุดออโต้ด่านซ้ำ: มีฮันเตอร์ตายถาวร!" : "หยุดออโต้ด่านซ้ำ: แพ้ในด่าน");
         return;
       }
-      if ((save.gateIndex || 0) >= gates.length - 1) {
-        stopAutoRaid();
-        toast("เคลียร์ถึงเกตสูงสุดแล้ว!");
-        return;
-      }
-      autoRaidTimer = setTimeout(tick, 750);
+      repeatAutoTimer = setTimeout(tick, 650);
     } catch (e) {
-      stopAutoRaid();
+      stopRepeatAuto();
       toast(e.message);
     }
   };
   tick();
+};
+
+$("clearStoryBtn").onclick = async () => {
+  try {
+    const curStoryIdx = Number(save?.storyIndex || 0);
+    const d = await api("/api/story/clear", {
+      method: "POST",
+      body: JSON.stringify({ storyIndex: curStoryIdx })
+    });
+    playBattleModal(d, () => {
+      save = d.save;
+      if (!save.hunters.some((x) => x.id === selectedHunterId)) {
+        selectedHunterId = save.hunters[0]?.id || null;
+      }
+      render();
+      toast(d.win ? `เคลียร์สตอรี่ ${d.story.chapter} สำเร็จ!` : `ไม่ผ่านด่านสตอรี่ ${d.story.chapter}`);
+    });
+  } catch (e) {
+    toast(e.message);
+  }
 };
 
 $("dailyDungeonBtn").onclick = async () => {
@@ -858,7 +967,7 @@ async function runArena(tier) {
 }
 
 $("logout").onclick = async () => {
-  stopAutoRaid();
+  stopRepeatAuto();
   if (socket) socket.disconnect();
   await fetch("/api/logout", { method: "POST" });
   window.location.replace("/login.html");
