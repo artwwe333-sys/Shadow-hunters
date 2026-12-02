@@ -1,4 +1,5 @@
 let authMode = "login";
+let activeCategory = "squad";
 let save = null;
 let socket = null;
 let gates = [];
@@ -14,11 +15,11 @@ const $ = (id) => document.getElementById(id);
 
 function esc(s) {
   return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+    .replaceAll("&", "&")
+    .replaceAll("<", "<")
+    .replaceAll(">", ">")
+    .replaceAll('"', """)
+    .replaceAll("'", "'");
 }
 
 function fmtNum(n) {
@@ -41,6 +42,20 @@ async function api(url, options = {}) {
   if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
   return d;
 }
+
+function setCategory(cat) {
+  activeCategory = cat;
+  document.querySelectorAll(".cat-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cat === cat);
+  });
+  document.querySelectorAll(".cat-pane").forEach((p) => {
+    p.classList.toggle("active", p.dataset.pane === cat);
+  });
+}
+
+document.querySelectorAll(".cat-btn").forEach((btn) => {
+  btn.onclick = () => setCategory(btn.dataset.cat);
+});
 
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
@@ -177,6 +192,7 @@ async function enterGame() {
   $("game").hidden = false;
   $("userBadge").textContent = me.user.username;
   $("welcome").textContent = "ยินดีต้อนรับ " + me.user.username;
+  setCategory(activeCategory);
   render();
   refreshGuildBoard();
   connectSocket();
@@ -453,10 +469,6 @@ function render() {
   $("floor").textContent = gate.title;
   $("deadCount").textContent = fmtNum(save.deadCount || 0);
   $("arenaWins").textContent = fmtNum(save.arenaWins || 0);
-  $("missionDungeonCount").textContent = ((save.gateIndex || 0) > 0 ? "1" : "0") + "/1";
-  $("missionDungeonProgress").style.width = (save.gateIndex || 0) > 0 ? "100%" : "0%";
-  $("missionSummonCount").textContent = (save.hunters.length > 1 ? "1" : "0") + "/1";
-  $("missionSummonProgress").style.width = save.hunters.length > 1 ? "100%" : "0%";
   $("level").textContent = fmtNum(save.level);
   $("exp").textContent = fmtNum(save.exp) + "/" + fmtNum(save.level * 100);
   $("gold").textContent = fmtNum(save.gold);
