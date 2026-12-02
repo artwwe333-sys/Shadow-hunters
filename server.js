@@ -93,7 +93,7 @@ const CHARACTER_POOL = [
 ];
 
 const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "ปกติ (Permadeath)", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 3 },
+  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "ปกติ (Permadeath)", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 30000 },
   { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "เฝ้าระวัง (Permadeath)", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
   { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "อันตราย (Permadeath)", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
   { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง (Permadeath)", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
