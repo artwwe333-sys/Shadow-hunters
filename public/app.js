@@ -32,16 +32,11 @@ function renderCharacterSprite(theme, isEnemy = false) {
   return `
     <svg class="char-sprite" viewBox="0 0 80 86" width="68" height="74" style="${flip}filter:drop-shadow(0 0 8px ${p.glow}66);">
       <ellipse cx="40" cy="80" rx="22" ry="5" fill="rgba(0,0,0,0.45)"/>
-      <!-- ลำตัว/เสื้อคลุม -->
       <path d="M24 44 L56 44 L62 76 L18 76 Z" fill="${p.body}" stroke="${p.trim}" stroke-width="2"/>
-      <!-- หัว -->
       <circle cx="40" cy="28" r="14" fill="#fde68a" stroke="${p.trim}" stroke-width="2"/>
-      <!-- ผม/หมวกเกราะ -->
       <path d="M25 26 Q40 8 55 26 Q48 18 40 20 Q32 18 25 26 Z" fill="${p.hair}"/>
-      <!-- ตา -->
       <circle cx="35" cy="29" r="2.2" fill="${p.glow}"/>
       <circle cx="46" cy="29" r="2.2" fill="${p.glow}"/>
-      <!-- อาวุธ/คทา -->
       <rect x="61" y="20" width="4" height="44" rx="2" fill="${p.blade}"/>
       <polygon points="63,10 58,22 68,22" fill="${p.glow}"/>
     </svg>
