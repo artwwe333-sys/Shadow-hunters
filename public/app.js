@@ -2,17 +2,45 @@ let authMode = "login";
 let save = null;
 let socket = null;
 let gates = [];
+let shopItems = [];
+let loginRewards = [];
+let guildInfo = null;
+let guildBoard = [];
+let selectedHunterId = null;
+let autoRaidTimer = null;
+let autoRaidRunning = false;
 
 const $ = (id) => document.getElementById(id);
 
-const DEFAULT_GATES = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "PERMADEATH", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 30000 },
-  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "PERMADEATH", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
-  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "HIGH RISK", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
-  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "BRUTAL", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
-  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "LETHAL", mult: 3.20, goldBase: 580, expBase: 140, gemBase: 9 },
-  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE", mult: 4.30, goldBase: 900, expBase: 220, gemBase: 14 }
-];
+function esc(s) {
+  return String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function fmtNum(n) {
+  return Number(n || 0).toLocaleString();
+}
+
+function toast(t) {
+  $("toast").textContent = t;
+  $("toast").classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => $("toast").classList.remove("show"), 2600);
+}
+
+async function api(url, options = {}) {
+  const r = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
+  return d;
+}
 
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
@@ -33,7 +61,7 @@ function renderCharacterSprite(theme, isEnemy = false) {
   const p = palettes[theme] || palettes.hunter_e;
 
   return `
-    <svg class="char-sprite" viewBox="0 0 80 86" width="60" height="66" style="${flip}filter:drop-shadow(0 0 8px ${p.glow}66);">
+    <svg class="char-sprite" viewBox="0 0 80 86" width="54" height="60" style="${flip}filter:drop-shadow(0 0 8px ${p.glow}66);">
       <ellipse cx="40" cy="80" rx="22" ry="5" fill="rgba(0,0,0,0.45)"/>
       <path d="M24 44 L56 44 L62 76 L18 76 Z" fill="${p.body}" stroke="${p.trim}" stroke-width="2"/>
       <circle cx="40" cy="28" r="14" fill="#fde68a" stroke="${p.trim}" stroke-width="2"/>
@@ -74,14 +102,12 @@ function renderCharacterSprite(theme, isEnemy = false) {
     .hp-track { width:92%; height:8px; background:#090d16; border-radius:5px; overflow:hidden; margin-top:4px; }
     .hp-bar { height:100%; background:#2ed573; transition:width .35s ease; }
     .hp-label { font-size:11px; color:#e2e8f0; margin-top:2px; }
-
     @keyframes idleBob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
     @keyframes lungeRight { 0%{transform:translateX(0)} 45%{transform:translateX(28px) scale(1.1)} 100%{transform:translateX(0)} }
     @keyframes lungeLeft { 0%{transform:translateX(0)} 45%{transform:translateX(-28px) scale(1.1)} 100%{transform:translateX(0)} }
     @keyframes hitRecoil { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px);filter:brightness(2)} 75%{transform:translateX(10px)} }
     @keyframes healAura { 0%{box-shadow:0 0 0 rgba(46,213,115,0)} 50%{box-shadow:0 0 22px rgba(46,213,115,0.9)} 100%{box-shadow:0 0 0 rgba(46,213,115,0)} }
     @keyframes floatUp { 0%{opacity:1;transform:translate(-50%,0)} 100%{opacity:0;transform:translate(-50%,-44px)} }
-
     .char-sprite { animation: idleBob 1.8s ease-in-out infinite; }
     .anim-atk-ally { animation: lungeRight .42s ease; z-index:10; }
     .anim-atk-enemy { animation: lungeLeft .42s ease; z-index:10; }
@@ -95,55 +121,19 @@ function renderCharacterSprite(theme, isEnemy = false) {
       height:125px; overflow-y:auto; background:#090d16; border:1px solid #27324d;
       border-radius:8px; padding:9px; font-size:12px; line-height:1.5;
     }
-    @media(max-width:680px){
-      .battlefield{grid-template-columns:1fr;}
-    }
+    @media(max-width:680px){ .battlefield{grid-template-columns:1fr;} }
   `;
   document.head.appendChild(style);
 })();
 
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function fmtNum(n) {
-  return Number(n || 0).toLocaleString();
-}
-
-async function api(url, options = {}) {
-  const r = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
-    ...options
-  });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
-  return d;
-}
-
-function toast(t) {
-  $("toast").textContent = t;
-  $("toast").classList.add("show");
-  setTimeout(() => $("toast").classList.remove("show"), 2600);
-}
-
 function setAuthMode(m) {
   authMode = m;
-  document.querySelectorAll(".tab").forEach((b) =>
-    b.classList.toggle("active", b.dataset.auth === m)
-  );
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.auth === m));
   $("authSubmit").textContent = m === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก";
   $("password").autocomplete = m === "login" ? "current-password" : "new-password";
   $("authError").textContent = "";
 }
-
-document.querySelectorAll(".tab").forEach((b) => {
-  b.onclick = () => setAuthMode(b.dataset.auth);
-});
+document.querySelectorAll(".tab").forEach((b) => { b.onclick = () => setAuthMode(b.dataset.auth); });
 
 $("authForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -151,16 +141,22 @@ $("authForm").onsubmit = async (e) => {
   try {
     await api("/api/" + authMode, {
       method: "POST",
-      body: JSON.stringify({
-        username: $("username").value,
-        password: $("password").value
-      })
+      body: JSON.stringify({ username: $("username").value, password: $("password").value })
     });
     await enterGame();
   } catch (err) {
     $("authError").textContent = err.message;
   }
 };
+
+async function refreshGuildBoard() {
+  try {
+    const d = await api("/api/guild/list");
+    guildBoard = d.guilds || [];
+    guildInfo = d.currentGuild || null;
+    renderGuild();
+  } catch {}
+}
 
 async function enterGame() {
   const me = await api("/api/me");
@@ -171,42 +167,81 @@ async function enterGame() {
   }
   const data = await api("/api/save");
   save = data.save;
-  gates = data.gates || DEFAULT_GATES;
+  gates = data.gates || [];
+  shopItems = data.shopItems || [];
+  loginRewards = data.loginRewards || [];
+  guildInfo = data.guild || null;
+  if (!selectedHunterId && save.hunters.length) selectedHunterId = save.hunters[0].id;
+
   $("auth").hidden = true;
   $("game").hidden = false;
   $("userBadge").textContent = me.user.username;
   $("welcome").textContent = "ยินดีต้อนรับ " + me.user.username;
   render();
+  refreshGuildBoard();
   connectSocket();
 }
 
 function getCurrentGate() {
-  const list = gates.length ? gates : DEFAULT_GATES;
-  const idx = Math.max(0, Math.min(list.length - 1, Number(save?.gateIndex) || 0));
-  return list[idx];
+  const idx = Math.max(0, Math.min(gates.length - 1, Number(save?.gateIndex) || 0));
+  return gates[idx] || { rank: "E", title: "E-Rank Gate #1", danger: "PERMADEATH" };
 }
 
 function toggleHunterInTeam(hunterId) {
   if (!save) return;
+  selectedHunterId = hunterId;
   save.team = save.team || [];
   const idx = save.team.indexOf(hunterId);
   if (idx >= 0) {
-    if (save.team.length <= 1) return toast("ต้องมีฮันเตอร์ในทีมอย่างน้อย 1 ตัว");
+    if (save.team.length <= 1) {
+      render();
+      return toast("ต้องมีฮันเตอร์ในทีมอย่างน้อย 1 ตัว");
+    }
     save.team.splice(idx, 1);
   } else {
-    if (save.team.length >= 4) return toast("ทีมเต็ม 4 ตัวแล้ว (คลิกช่องในทีมเพื่อถอดออก)");
+    if (save.team.length >= 4) {
+      render();
+      return toast("ทีมเต็ม 4 ตัวแล้ว");
+    }
     save.team.push(hunterId);
   }
-  renderTeamSlots();
-  renderHunterCards();
+  render();
+}
+
+async function levelUpHunter(hunterId, ev) {
+  ev.stopPropagation();
+  try {
+    const d = await api("/api/hunter/levelup", {
+      method: "POST",
+      body: JSON.stringify({ hunterId })
+    });
+    save = d.save;
+    render();
+    toast(`อัพเลเวล ${d.hunter.name} เป็น Lv.${d.hunter.level} แล้ว!`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function toggleEquip(equipId) {
+  const targetId = selectedHunterId || save?.team?.[0] || save?.hunters?.[0]?.id;
+  if (!targetId) return toast("ไม่มีฮันเตอร์ให้สวมใส่");
+  try {
+    const d = await api("/api/equip/toggle", {
+      method: "POST",
+      body: JSON.stringify({ hunterId: targetId, equipId })
+    });
+    save = d.save;
+    render();
+    toast(`อัปเดตอุปกรณ์ของ ${d.hunter.name} แล้ว`);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function renderTeamSlots() {
   const row = $("teamSlotsRow");
-  if (!row || !save) return;
-  const activeTeam = (save.team || [])
-    .map((id) => save.hunters.find((h) => h.id === id))
-    .filter(Boolean);
+  const activeTeam = (save.team || []).map((id) => save.hunters.find((h) => h.id === id)).filter(Boolean);
   let html = "";
   for (let i = 0; i < 4; i++) {
     const h = activeTeam[i];
@@ -215,7 +250,7 @@ function renderTeamSlots() {
         <div class="squad-slot filled" onclick="toggleHunterInTeam('${esc(h.id)}')">
           ${renderCharacterSprite(h.theme, false)}
           <b>${esc(h.name)}</b>
-          <small>[${esc(h.rarity)}] ${esc(h.role)}</small>
+          <small>[${esc(h.rarity)}] Lv.${h.level || 1} · ${esc(h.role)}</small>
         </div>
       `;
     } else {
@@ -226,34 +261,84 @@ function renderTeamSlots() {
 }
 
 function renderHunterCards() {
-  const list = $("hunterList");
-  if (!list || !save) return;
-  if (save.hunters.length === 0) {
-    list.innerHTML = `<div class="hunter-card" style="border-color:#f43f5e;color:#fb7185;">ฮันเตอร์ของคุณตายหมดแล้ว! กดปุ่ม SUMMON ด้านขวาเพื่ออัญเชิญฮันเตอร์ใหม่</div>`;
+  const q = ($("searchHunterInput")?.value || "").trim().toLowerCase();
+  const roleF = $("filterRoleSelect")?.value || "ALL";
+  const rarF = $("filterRaritySelect")?.value || "ALL";
+
+  const filtered = save.hunters.filter((h) => {
+    const matchName = !q || h.name.toLowerCase().includes(q) || h.role.toLowerCase().includes(q);
+    const matchRole = roleF === "ALL" || h.role === roleF;
+    const matchRar = rarF === "ALL" || h.rarity === rarF;
+    return matchName && matchRole && matchRar;
+  });
+
+  if (!filtered.length) {
+    $("hunterList").innerHTML = `<div class="hunter-card"><small class="card-sub">ไม่พบฮันเตอร์ตามเงื่อนไขที่ค้นหา</small></div>`;
     return;
   }
+
   const teamSet = new Set(save.team || []);
-  list.innerHTML = save.hunters
+  $("hunterList").innerHTML = filtered
     .map((h) => {
       const inTeam = teamSet.has(h.id);
+      const isSel = selectedHunterId === h.id;
+      const lvCost = (h.level || 1) * 100;
+      const wName = save.inventory.find((x) => x.id === h.equipped?.weapon)?.name || "ไม่มี";
+      const aName = save.inventory.find((x) => x.id === h.equipped?.armor)?.name || "ไม่มี";
       const skillText = h.skills ? h.skills.map((s) => s.name).join(" / ") : "โจมตีพื้นฐาน";
-      const passiveText = h.passive ? `★ ${h.passive.name}: ${h.passive.desc}` : "";
       return `
-        <div class="hunter-card ${inTeam ? "in-squad" : ""}" onclick="toggleHunterInTeam('${esc(h.id)}')">
-          <div class="card-top">
+        <div class="hunter-card ${inTeam ? "in-squad" : ""} ${isSel ? "selected-target" : ""}">
+          <div class="card-top" onclick="toggleHunterInTeam('${esc(h.id)}')">
             <div>${renderCharacterSprite(h.theme, false)}</div>
             <div class="card-meta">
               <div class="card-name">
                 <span>${esc(h.name)}</span>
                 ${inTeam ? '<span class="squad-tag">IN SQUAD</span>' : ""}
               </div>
-              <div class="card-sub">${esc(h.role)} · Lv.${h.level || 1} · PWR ${h.power || 100}</div>
+              <div class="card-sub">${esc(h.role)} · Lv.${h.level || 1} · PWR ${fmtNum(h.power)}</div>
             </div>
             <span class="rar-badge">${esc(h.rarity)}</span>
           </div>
           <div class="card-skills">
-            <div><b>SKILLS:</b> ${esc(skillText)}</div>
-            ${passiveText ? `<div class="passive-line">${esc(passiveText)}</div>` : ""}
+            <div><b>สกิล:</b> ${esc(skillText)}</div>
+            <div><b>อาวุธ:</b> ${esc(wName)} · <b>เกราะ:</b> ${esc(aName)}</div>
+            ${h.passive ? `<div class="passive-line">★ ${esc(h.passive.name)}: ${esc(h.passive.desc)}</div>` : ""}
+          </div>
+          <div class="card-foot-actions">
+            <button type="button" class="btn btn-cyan" onclick="levelUpHunter('${esc(h.id)}', event)">อัพ Lv (${fmtNum(lvCost)}G)</button>
+            <button type="button" class="btn btn-ghost" onclick="selectedHunterId='${esc(h.id)}';render();">เลือกใส่อุปกรณ์</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderEquipment() {
+  const target = save.hunters.find((x) => x.id === selectedHunterId) || save.hunters[0];
+  $("equipTargetLabel").textContent = target ? `${target.name} (Lv.${target.level || 1})` : "ไม่มี";
+
+  const equippedIds = new Set([target?.equipped?.weapon, target?.equipped?.armor].filter(Boolean));
+  if (!save.inventory.length) {
+    $("equipList").innerHTML = `<div class="equip-card"><small class="card-sub">ยังไม่มีอุปกรณ์ ลองกดสุ่มอุปกรณ์ด้านบน</small></div>`;
+    return;
+  }
+
+  $("equipList").innerHTML = save.inventory
+    .map((eq) => {
+      const isEq = equippedIds.has(eq.id);
+      const slotLabel = eq.slot === "weapon" ? "อาวุธ" : "เกราะ";
+      return `
+        <div class="equip-card ${isEq ? "equipped" : ""}">
+          <div class="card-top" onclick="toggleEquip('${esc(eq.id)}')">
+            <div class="card-meta">
+              <div class="card-name">
+                <span>${esc(eq.name)}</span>
+                ${isEq ? '<span class="squad-tag">สวมใส่อยู่</span>' : ""}
+              </div>
+              <div class="card-sub">${slotLabel} · ATK +${eq.stats.atk} · DEF +${eq.stats.def} · HP +${eq.stats.hp}</div>
+            </div>
+            <span class="rar-badge">${esc(eq.rarity)}</span>
           </div>
         </div>
       `;
@@ -262,25 +347,21 @@ function renderHunterCards() {
 }
 
 function renderGateCards() {
-  const grid = $("gateCardsGrid");
-  if (!grid || !save) return;
-  const list = gates.length ? gates : DEFAULT_GATES;
-  grid.innerHTML = list
-    .map((g, i) => {
-      const active = i === Number(save.gateIndex || 0);
-      return `
-        <div class="gate-item ${active ? "active" : ""}" data-gate-idx="${i}">
-          <div class="gate-item-top">
-            <b>${esc(g.title)}</b>
-            <span class="gate-danger">${esc(g.danger)}</span>
-          </div>
-          <div class="gate-desc">${esc(g.subtitle)}</div>
-          <div class="gate-rew">+${fmtNum(g.goldBase)}G · +${fmtNum(g.expBase)} EXP · +${fmtNum(g.gemBase)} Gems</div>
+  const curIdx = Number(save.gateIndex || 0);
+  $("gateCardsGrid").innerHTML = gates
+    .map((g, i) => `
+      <div class="gate-item ${i === curIdx ? "active" : ""}" data-gate-idx="${i}">
+        <div class="gate-item-top">
+          <b>${esc(g.title)}</b>
+          <span class="gate-danger">${esc(g.danger)}</span>
         </div>
-      `;
-    })
+        <div class="gate-desc">${esc(g.subtitle)} (คูณพลัง x${g.mult})</div>
+        <div class="gate-rew">+${fmtNum(g.goldBase)}G · +${fmtNum(g.expBase)} EXP · +${fmtNum(g.gemBase)} Gems</div>
+      </div>
+    `)
     .join("");
-  grid.querySelectorAll(".gate-item").forEach((el) => {
+
+  $("gateCardsGrid").querySelectorAll(".gate-item").forEach((el) => {
     el.onclick = async () => {
       try {
         const d = await api("/api/gate/select", {
@@ -297,14 +378,81 @@ function renderGateCards() {
   });
 }
 
+function renderArenaAndDaily() {
+  $("dailyRunsLeft").textContent = save.dailyDungeonRunsLeft ?? 3;
+  $("arenaGrid").innerHTML = [1, 2, 3, 4, 5]
+    .map((t) => `
+      <div class="gate-item" onclick="runArena(${t})">
+        <div class="gate-item-top">
+          <b>Arena Bracket #${t}</b>
+          <span class="gate-danger" style="color:#34d399;">NO PERMADEATH</span>
+        </div>
+        <div class="gate-desc">ประลองฝีมือฮันเตอร์ (ไม่มีใครตายถาวร)</div>
+        <div class="gate-rew">ชนะรับ +${fmtNum(150 * t)}G · +${fmtNum(5 * t)} Gems</div>
+      </div>
+    `)
+    .join("");
+}
+
+function renderLoginAndShop() {
+  $("loginStreak").textContent = save.loginStreak || 0;
+  $("loginRewardList").innerHTML = loginRewards
+    .map((r) => {
+      const claimed = (save.loginStreak || 0) >= r.day;
+      return `
+        <div class="login-box ${claimed ? "claimed" : ""}">
+          <b>${esc(r.label)}</b>
+          <div>+${r.gold}G</div>
+          <div>+${r.gems} Gems</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  $("shopList").innerHTML = shopItems
+    .map((it) => `
+      <div class="gate-item" onclick="buyShopItem('${esc(it.id)}')">
+        <div class="gate-item-top">
+          <b>${esc(it.name)}</b>
+          <span class="gate-danger" style="color:#fbbf24;">${fmtNum(it.costGold)}G</span>
+        </div>
+        <div class="gate-desc">${esc(it.desc)}</div>
+      </div>
+    `)
+    .join("");
+}
+
+function renderGuild() {
+  $("guildStatusText").textContent = guildInfo
+    ? `กิล: ${guildInfo.name} (Lv.${guildInfo.level} · EXP ${guildInfo.exp}/${guildInfo.level * 100} · สมาชิก ${guildInfo.memberCount} คน)`
+    : "ยังไม่ได้สังกัดกิล — สร้างหรือเข้าร่วมกิลด้านล่าง";
+
+  $("guildList").innerHTML = guildBoard.length
+    ? guildBoard
+        .map((g) => `
+          <div class="guild-row">
+            <div><b>${esc(g.name)}</b> <small class="card-sub">Lv.${g.level} · ${g.memberCount} คน</small></div>
+            ${
+              guildInfo?.id === g.id
+                ? `<span class="squad-tag">กิลของคุณ</span>`
+                : `<button type="button" class="btn btn-cyan" onclick="joinGuild(${g.id})">เข้าร่วม</button>`
+            }
+          </div>
+        `)
+        .join("")
+    : `<div class="guild-row"><small class="card-sub">ยังไม่มีกิลในระบบ สร้างกิลแรกได้เลย</small></div>`;
+}
+
 function render() {
   const gate = getCurrentGate();
-  const teamLen = (save.team || []).length || Math.min(save.hunters.length, 4);
+  const teamLen = (save.team || []).length;
   $("mainHunterName").textContent = save.hunters[0]?.name || "ไม่มีฮันเตอร์";
   $("mainPower").textContent = fmtNum(save.hunters[0]?.power || 0);
   $("teamCount").textContent = teamLen + "/4";
-  $("homeFloor").textContent = gate.rank + "-Rank Gate";
+  $("homeFloor").textContent = gate.title;
+  $("floor").textContent = gate.title;
   $("deadCount").textContent = fmtNum(save.deadCount || 0);
+  $("arenaWins").textContent = fmtNum(save.arenaWins || 0);
   $("missionDungeonCount").textContent = ((save.gateIndex || 0) > 0 ? "1" : "0") + "/1";
   $("missionDungeonProgress").style.width = (save.gateIndex || 0) > 0 ? "100%" : "0%";
   $("missionSummonCount").textContent = (save.hunters.length > 1 ? "1" : "0") + "/1";
@@ -315,31 +463,50 @@ function render() {
   $("gems").textContent = fmtNum(save.gems);
   $("hunterCount").textContent = fmtNum(save.hunters.length);
   $("rank").textContent = save.rank;
-  $("floor").textContent = gate.rank + "-Rank Gate";
 
   renderTeamSlots();
   renderHunterCards();
+  renderEquipment();
   renderGateCards();
+  renderArenaAndDaily();
+  renderLoginAndShop();
+  renderGuild();
 }
+
+$("searchHunterInput").oninput = renderHunterCards;
+$("filterRoleSelect").onchange = renderHunterCards;
+$("filterRaritySelect").onchange = renderHunterCards;
 
 $("saveTeamBtn").onclick = async () => {
   try {
-    const d = await api("/api/team", {
-      method: "POST",
-      body: JSON.stringify({ teamIds: save.team })
-    });
+    const d = await api("/api/team", { method: "POST", body: JSON.stringify({ teamIds: save.team }) });
     save = d.save;
     render();
-    toast("บันทึกการจัดทีมเรียบร้อยแล้ว");
+    toast("บันทึกทีมเรียบร้อยแล้ว");
   } catch (e) {
     toast(e.message);
   }
 };
 
+async function rollGear(payWith) {
+  try {
+    const d = await api("/api/equip/roll", { method: "POST", body: JSON.stringify({ payWith }) });
+    save = d.save;
+    render();
+    $("equipBanner").textContent = `✦ ได้รับ [${d.item.rarity}] ${d.item.name} (${d.item.slot === "weapon" ? "อาวุธ" : "เกราะ"}) ATK +${d.item.stats.atk} · DEF +${d.item.stats.def} · HP +${d.item.stats.hp}`;
+    toast(`สุ่มได้ ${d.item.name}!`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+$("rollEquipGemBtn").onclick = () => rollGear("gems");
+$("rollEquipGoldBtn").onclick = () => rollGear("gold");
+
 $("summonBtn").onclick = async () => {
   try {
     const d = await api("/api/summon", { method: "POST", body: "{}" });
     save = d.save;
+    selectedHunterId = d.hero.id;
     render();
     const sk = d.hero.skills ? d.hero.skills.map((x) => x.name).join(", ") : "";
     $("summonResult").textContent = `✦ [${d.hero.rarity}] ${d.hero.name} (${d.hero.role}) | สกิล: ${sk}`;
@@ -349,7 +516,66 @@ $("summonBtn").onclick = async () => {
   }
 };
 
-function playGateAnimation(data, onFinish) {
+async function buyShopItem(itemId) {
+  try {
+    const d = await api("/api/shop/buy", { method: "POST", body: JSON.stringify({ itemId }) });
+    save = d.save;
+    render();
+    toast(d.rolled ? `ซื้อสำเร็จและสุ่มได้ ${d.rolled.name}!` : `ซื้อ ${d.bought.name} สำเร็จ`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+$("claimLoginBtn").onclick = async () => {
+  try {
+    const d = await api("/api/login-reward/claim", { method: "POST", body: "{}" });
+    save = d.save;
+    render();
+    toast(`รับรางวัล${d.claimed.label}: +${d.claimed.gold}G · +${d.claimed.gems} Gems`);
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+$("createGuildBtn").onclick = async () => {
+  try {
+    const name = $("guildNameInput").value.trim();
+    const d = await api("/api/guild/create", { method: "POST", body: JSON.stringify({ name }) });
+    guildInfo = d.guild;
+    $("guildNameInput").value = "";
+    await refreshGuildBoard();
+    toast(`สร้างกิล ${d.guild.name} สำเร็จ`);
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+async function joinGuild(guildId) {
+  try {
+    const d = await api("/api/guild/join", { method: "POST", body: JSON.stringify({ guildId }) });
+    guildInfo = d.guild;
+    await refreshGuildBoard();
+    toast(`เข้าร่วมกิล ${d.guild.name} แล้ว`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+$("donateGuildBtn").onclick = async () => {
+  try {
+    const d = await api("/api/guild/donate", { method: "POST", body: "{}" });
+    save = d.save;
+    guildInfo = d.guild;
+    render();
+    await refreshGuildBoard();
+    toast("บริจาค 200G ให้กิลเรียบร้อยแล้ว");
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+function playBattleModal(data, onFinish) {
   const old = document.getElementById("battleArenaModal");
   if (old) old.remove();
 
@@ -361,32 +587,24 @@ function playGateAnimation(data, onFinish) {
       ${renderCharacterSprite(u.theme, isEnemy)}
       <div style="font-weight:bold;font-size:12px;">${esc(u.name)}</div>
       <div class="hp-track"><div class="hp-bar" id="hpfill_${u.instanceId}" style="width:100%;"></div></div>
-      <div class="hp-label" id="hptext_${u.instanceId}">${u.maxHp}/${u.maxHp}${
-    u.shield > 0 ? ` (+โล่ ${u.shield})` : ""
-  }</div>
+      <div class="hp-label" id="hptext_${u.instanceId}">${u.maxHp}/${u.maxHp}${u.shield > 0 ? ` (+โล่ ${u.shield})` : ""}</div>
     </div>
   `;
 
   modal.innerHTML = `
     <div class="arena-stage">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;">🌀 บุก ${esc(data.battle.gate.title)} · ${esc(
-    data.battle.gate.danger
-  )}</h3>
+        <h3 style="margin:0;">⚔ ${esc(data.battle.title)} · ${esc(data.battle.danger)}</h3>
         <button id="skipBattleBtn" class="btn btn-ghost" type="button">ข้าม</button>
       </div>
       <div class="battlefield">
         <div>
-          <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;">ทีมฮันเตอร์ (ตายถาวร!)</div>
-          <div class="side-col">${data.battle.initialAllies
-            .map((a) => renderFighter(a, false))
-            .join("")}</div>
+          <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;">ทีมของคุณ ${data.battle.allowPermadeath ? "(ตายถาวร)" : "(ไม่ตายถาวร)"}</div>
+          <div class="side-col">${data.battle.initialAllies.map((a) => renderFighter(a, false)).join("")}</div>
         </div>
         <div>
-          <div style="font-size:12px;color:#f87171;margin-bottom:6px;">อสูรในเกต</div>
-          <div class="side-col">${data.battle.initialEnemies
-            .map((e) => renderFighter(e, true))
-            .join("")}</div>
+          <div style="font-size:12px;color:#f87171;margin-bottom:6px;">ฝ่ายตรงข้าม</div>
+          <div class="side-col">${data.battle.initialEnemies.map((e) => renderFighter(e, true)).join("")}</div>
         </div>
       </div>
       <div id="arenaLog"></div>
@@ -415,26 +633,18 @@ function playGateAnimation(data, onFinish) {
   const applyEvent = (ev) => {
     const atkCard = document.getElementById("unit_" + ev.attackerId);
     const tgtCard = document.getElementById("unit_" + ev.targetId);
-
     if (atkCard) {
-      const atkClass = ev.attackerId.startsWith("enemy_")
-        ? "anim-atk-enemy"
-        : "anim-atk-ally";
+      const cls = ev.attackerId.startsWith("enemy_") ? "anim-atk-enemy" : "anim-atk-ally";
       atkCard.classList.remove("anim-atk-ally", "anim-atk-enemy");
       void atkCard.offsetWidth;
-      atkCard.classList.add(atkClass);
+      atkCard.classList.add(cls);
     }
-
     if (tgtCard) {
       if (ev.type === "damage") {
         tgtCard.classList.remove("anim-hit");
         void tgtCard.offsetWidth;
         tgtCard.classList.add("anim-hit");
-        spawnPopup(
-          ev.targetId,
-          ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`,
-          ev.isCrit ? "#fbbf24" : "#ff4757"
-        );
+        spawnPopup(ev.targetId, ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
       } else if (ev.type === "heal") {
         tgtCard.classList.remove("anim-heal");
         void tgtCard.offsetWidth;
@@ -449,16 +659,13 @@ function playGateAnimation(data, onFinish) {
       const txt = document.getElementById("hptext_" + ev.targetId);
       if (fill) {
         fill.style.width = pct + "%";
-        fill.style.background =
-          pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
+        fill.style.background = pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
       }
       if (txt) {
         txt.textContent =
-          ev.targetHp <= 0
+          ev.targetHp <= 0 && data.battle.allowPermadeath
             ? "DEAD (ตายถาวร)"
-            : `${ev.targetHp}/${ev.targetMaxHp}${
-                ev.targetShield > 0 ? ` (+โล่ ${ev.targetShield})` : ""
-              }`;
+            : `${ev.targetHp}/${ev.targetMaxHp}${ev.targetShield > 0 ? ` (+โล่ ${ev.targetShield})` : ""}`;
       }
       if (ev.targetHp <= 0) {
         tgtCard.style.opacity = "0.35";
@@ -468,14 +675,7 @@ function playGateAnimation(data, onFinish) {
 
     const line = document.createElement("div");
     line.textContent = "• " + ev.log;
-    line.style.color =
-      ev.log.includes("ตายถาวร")
-        ? "#f87171"
-        : ev.type === "heal"
-        ? "#4ade80"
-        : ev.type === "shield"
-        ? "#38bdf8"
-        : "#f8fafc";
+    line.style.color = ev.log.includes("ตายถาวร") ? "#f87171" : ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
     logBox.appendChild(line);
     logBox.scrollTop = logBox.scrollHeight;
   };
@@ -489,12 +689,13 @@ function playGateAnimation(data, onFinish) {
       data.battle.deadHunterNames && data.battle.deadHunterNames.length
         ? ` · ตายถาวร: ${data.battle.deadHunterNames.join(", ")}`
         : "";
+    const dropText = data.droppedEquip ? ` · ดรอปอุปกรณ์: [${data.droppedEquip.rarity}] ${data.droppedEquip.name}` : "";
     if (data.win) {
       txt.style.color = "#4ade80";
-      txt.textContent = `🎉 เคลียร์เกตสำเร็จ! +${fmtNum(data.reward.gold)} Gold · +${fmtNum(data.reward.exp)} EXP · +${fmtNum(data.reward.gems)} Gems${deadText}`;
+      txt.textContent = `🎉 ชนะ! +${fmtNum(data.reward.gold)}G · +${fmtNum(data.reward.exp)} EXP · +${fmtNum(data.reward.gems)} Gems${dropText}${deadText}`;
     } else {
       txt.style.color = "#f87171";
-      txt.textContent = `💀 บุกเกตไม่สำเร็จ!${deadText}`;
+      txt.textContent = `💀 พ่ายแพ้!${deadText}`;
     }
     document.getElementById("closeArenaBtn").onclick = () => {
       modal.remove();
@@ -511,36 +712,108 @@ function playGateAnimation(data, onFinish) {
   let idx = 0;
   const step = () => {
     if (stopped) return;
-    if (idx >= data.battle.events.length) {
-      finishBattle();
-      return;
-    }
+    if (idx >= data.battle.events.length) return finishBattle();
     applyEvent(data.battle.events[idx++]);
-    setTimeout(step, 520);
+    setTimeout(step, 420);
   };
   step();
 }
 
+async function runGateOnce(animate = true) {
+  const d = await api("/api/dungeon/clear", { method: "POST", body: "{}" });
+  const commit = () => {
+    save = d.save;
+    if (!save.hunters.some((x) => x.id === selectedHunterId)) {
+      selectedHunterId = save.hunters[0]?.id || null;
+    }
+    render();
+  };
+  if (animate) {
+    await new Promise((resolve) => playBattleModal(d, () => { commit(); resolve(); }));
+  } else {
+    commit();
+  }
+  return d;
+}
+
 $("clearDungeon").onclick = async () => {
   try {
-    const d = await api("/api/dungeon/clear", { method: "POST", body: "{}" });
-    playGateAnimation(d, () => {
-      save = d.save;
-      render();
-      if (d.win) {
-        toast(
-          `เคลียร์เกตสำเร็จ! +${fmtNum(d.reward.gold)} Gold · +${fmtNum(d.reward.exp)} EXP · +${fmtNum(d.reward.gems)} Gems`
-        );
-      } else {
-        toast("บุกเกตไม่สำเร็จ!");
+    const d = await runGateOnce(true);
+    toast(d.win ? `เคลียร์เกตสำเร็จ! +${fmtNum(d.reward.gold)}G` : "บุกเกตไม่สำเร็จ!");
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
+function stopAutoRaid() {
+  autoRaidRunning = false;
+  clearTimeout(autoRaidTimer);
+  $("autoGateBtn").textContent = "AUTO RAID";
+}
+
+$("autoGateBtn").onclick = async () => {
+  if (autoRaidRunning) {
+    stopAutoRaid();
+    return toast("หยุด AUTO RAID แล้ว");
+  }
+  autoRaidRunning = true;
+  $("autoGateBtn").textContent = "STOP AUTO";
+  toast("เริ่ม AUTO RAID ต่อเนื่อง");
+
+  const tick = async () => {
+    if (!autoRaidRunning) return;
+    try {
+      const d = await runGateOnce(false);
+      if (!d.win || (d.battle.deadHunterNames && d.battle.deadHunterNames.length > 0)) {
+        stopAutoRaid();
+        toast(d.battle.deadHunterNames?.length ? "หยุด AUTO RAID: มีฮันเตอร์ตายถาวร!" : "หยุด AUTO RAID: แพ้ในเกต");
+        return;
       }
+      if ((save.gateIndex || 0) >= gates.length - 1) {
+        stopAutoRaid();
+        toast("เคลียร์ถึงเกตสูงสุดแล้ว!");
+        return;
+      }
+      autoRaidTimer = setTimeout(tick, 750);
+    } catch (e) {
+      stopAutoRaid();
+      toast(e.message);
+    }
+  };
+  tick();
+};
+
+$("dailyDungeonBtn").onclick = async () => {
+  try {
+    const d = await api("/api/daily-dungeon/run", { method: "POST", body: "{}" });
+    playBattleModal(d, () => {
+      save = d.save;
+      if (!save.hunters.some((x) => x.id === selectedHunterId)) {
+        selectedHunterId = save.hunters[0]?.id || null;
+      }
+      render();
+      toast(d.win ? "เคลียร์ดันเจี้ยนรายวันสำเร็จ!" : "ดันเจี้ยนรายวันไม่สำเร็จ!");
     });
   } catch (e) {
     toast(e.message);
   }
 };
 
+async function runArena(tier) {
+  try {
+    const d = await api("/api/arena/fight", { method: "POST", body: JSON.stringify({ tier }) });
+    playBattleModal(d, () => {
+      save = d.save;
+      render();
+      toast(d.win ? `ชนะ Arena Bracket #${tier}!` : `แพ้ใน Arena Bracket #${tier}`);
+    });
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
 $("logout").onclick = async () => {
+  stopAutoRaid();
   if (socket) socket.disconnect();
   await api("/api/logout", { method: "POST" });
   $("auth").hidden = false;
@@ -553,9 +826,7 @@ function connectSocket() {
   socket = io();
   socket.on("online", (users) => {
     $("onlineList").innerHTML =
-      users
-        .map((u) => `<span class="online-user">● ${esc(u)}</span>`)
-        .join("") || "ยังไม่มีนักล่าออนไลน์";
+      users.map((u) => `<span class="online-user">● ${esc(u)}</span>`).join("") || "ไม่มีผู้ใช้ออนไลน์";
   });
   socket.on("chat", (m) => addChat(m.username, m.text));
   socket.on("system", (m) => addChat("SYSTEM", m.text));
