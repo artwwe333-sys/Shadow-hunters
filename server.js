@@ -35,7 +35,25 @@ CREATE TABLE IF NOT EXISTS saves (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS guilds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  leader_id INTEGER NOT NULL,
+  level INTEGER NOT NULL DEFAULT 1,
+  exp INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS guild_members (
+  user_id INTEGER PRIMARY KEY,
+  guild_id INTEGER NOT NULL,
+  role TEXT NOT NULL DEFAULT 'MEMBER',
+  FOREIGN KEY(guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
 `);
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 const CLASS_SKILLS = {
   "นักรบ": [
@@ -45,25 +63,25 @@ const CLASS_SKILLS = {
     { id: "battle_cry", name: "Battle Cry", type: "buff_atk", mult: 0.25, desc: "เพิ่ม ATK ตนเอง 25%" }
   ],
   "นักฆ่า": [
-    { id: "vital_strike", name: "Vital Strike", type: "crit_dmg", mult: 1.40, critBonus: 0.45, desc: "ดาเมจ 140% โอกาสคริสูง" },
-    { id: "shadow_step", name: "Shadow Step", type: "damage", mult: 1.30, desc: "พุ่งแทง 130% ATK" },
+    { id: "vital_strike", name: "Vital Strike", type: "crit_dmg", mult: 1.4, critBonus: 0.45, desc: "ดาเมจ 140% โอกาสคริสูง" },
+    { id: "shadow_step", name: "Shadow Step", type: "damage", mult: 1.3, desc: "พุ่งแทง 130% ATK" },
     { id: "bloodlust", name: "Bloodlust", type: "lifesteal", mult: 1.25, desc: "ดาเมจ 125% ดูดเลือด 30%" },
-    { id: "ambush", name: "Ambush", type: "crit_dmg", mult: 1.55, critBonus: 0.30, desc: "ลอบโจมตี 155% ATK" }
+    { id: "ambush", name: "Ambush", type: "crit_dmg", mult: 1.55, critBonus: 0.3, desc: "ลอบโจมตี 155% ATK" }
   ],
   "แทงก์": [
-    { id: "shield_bash", name: "Shield Bash", type: "def_dmg", mult: 1.50, desc: "ดาเมจ 150% จาก DEF" },
-    { id: "iron_wall", name: "Iron Wall", type: "shield", mult: 0.30, desc: "สร้างโล่ 30% HP สูงสุด" },
+    { id: "shield_bash", name: "Shield Bash", type: "def_dmg", mult: 1.5, desc: "ดาเมจ 150% จาก DEF" },
+    { id: "iron_wall", name: "Iron Wall", type: "shield", mult: 0.3, desc: "สร้างโล่ 30% HP สูงสุด" },
     { id: "taunt", name: "Taunt", type: "shield", mult: 0.22, desc: "สร้างโล่ 22% HP" },
     { id: "heavy_slam", name: "Heavy Slam", type: "damage", mult: 1.15, desc: "ทุบเป้าหมาย 115% ATK" }
   ],
   "จอมเวท": [
     { id: "dragon_flame", name: "Dragon Flame", type: "aoe", mult: 1.05, desc: "โจมตีศัตรูทั้งหมด 105% ATK" },
-    { id: "mana_drain", name: "Mana Drain", type: "lifesteal", mult: 1.20, desc: "ดาเมจเวท 120% ดูดเลือด 35%" },
+    { id: "mana_drain", name: "Mana Drain", type: "lifesteal", mult: 1.2, desc: "ดาเมจเวท 120% ดูดเลือด 35%" },
     { id: "gravity_prison", name: "Gravity Prison", type: "debuff_dmg", mult: 1.15, desc: "ดาเมจเวท 115% ลด DEF เป้าหมาย" },
-    { id: "arcane_blast", name: "Arcane Blast", type: "damage", mult: 1.50, desc: "ยิงอาคมเดี่ยว 150% ATK" }
+    { id: "arcane_blast", name: "Arcane Blast", type: "damage", mult: 1.5, desc: "ยิงอาคมเดี่ยว 150% ATK" }
   ],
   "ฮีลเลอร์": [
-    { id: "healing_touch", name: "Healing Touch", type: "heal_single", mult: 1.40, desc: "ฮีลเพื่อน HP น้อยสุด 140% ATK" },
+    { id: "healing_touch", name: "Healing Touch", type: "heal_single", mult: 1.4, desc: "ฮีลเพื่อน HP น้อยสุด 140% ATK" },
     { id: "group_blessing", name: "Group Blessing", type: "heal_all", mult: 0.75, desc: "ฮีลทั้งทีม 75% ATK" },
     { id: "purify_shield", name: "Purify & Shield", type: "shield_all", mult: 0.25, desc: "มอบโล่ให้ทั้งทีม 25% ATK" },
     { id: "vital_surge", name: "Vital Surge", type: "heal_single", mult: 1.75, desc: "ฮีลฉุกเฉิน 175% ATK" }
@@ -75,31 +93,104 @@ const CHARACTER_POOL = [
   { charId: "e_rank_hunter", name: "ฮันเตอร์แรงก์ E", rarity: "R", role: "แทงก์", theme: "hunter_e", stats: { hp: 135, atk: 19, def: 17, spd: 10 }, passive: { name: "Survival Instinct", desc: "ลดดาเมจแรก 35%" } },
   { charId: "goblin_scout", name: "กอบลินสอดแนม", rarity: "R", role: "นักฆ่า", theme: "goblin", stats: { hp: 100, atk: 26, def: 10, spd: 16 }, passive: { name: "Hit and Run", desc: "โอกาสคริติคอล +15%" } },
   { charId: "d_rank_healer", name: "ฮันเตอร์ฮีลแรงก์ D", rarity: "R", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 120, atk: 22, def: 14, spd: 12 }, passive: { name: "Field Aid", desc: "ฮีลเป้า HP < 40% แรงขึ้น 20%" } },
-
   { charId: "kim_sangshik", name: "คิม ซังชิก", rarity: "SR", role: "แทงก์", theme: "hunter_e", stats: { hp: 185, atk: 32, def: 25, spd: 13 }, passive: { name: "Veteran's Resolve", desc: "เริ่มเกมมีโล่ 30 หน่วย" } },
   { charId: "hwang_dongsuk", name: "ฮวัง ดงซอก", rarity: "SR", role: "นักรบ", theme: "brute", stats: { hp: 195, atk: 40, def: 21, spd: 11 }, passive: { name: "Ruthless", desc: "ตีเป้าไม่เต็ม HP แรงขึ้น 20%" } },
   { charId: "shadow_knight", name: "อัศวินเงา", rarity: "SR", role: "นักรบ", theme: "shadow", stats: { hp: 180, atk: 38, def: 26, spd: 14 }, passive: { name: "Shadow Armor", desc: "รับดาเมจน้อยลง 15%" } },
   { charId: "lee_joohee", name: "อี จูฮี", rarity: "SR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 170, atk: 35, def: 21, spd: 15 }, passive: { name: "Cautious Healer", desc: "พลังฮีล +25%" } },
-
   { charId: "cha_haein", name: "ชา แฮอิน", rarity: "SSR", role: "นักฆ่า", theme: "cha", stats: { hp: 235, atk: 62, def: 29, spd: 24 }, passive: { name: "Sword Dancer", desc: "คริติคอลเจาะเกราะ 25%" } },
   { charId: "igris", name: "อิกริส", rarity: "SSR", role: "นักรบ", theme: "igris", stats: { hp: 255, atk: 64, def: 35, spd: 21 }, passive: { name: "Knight's Honor", desc: "ตีเป้า HP < 50% แรงขึ้น 35%" } },
   { charId: "beru", name: "เบลลอน", rarity: "SSR", role: "นักฆ่า", theme: "beru", stats: { hp: 245, atk: 68, def: 31, spd: 25 }, passive: { name: "Predator", desc: "ดูดเลือด 20% ทุกโจมตี" } },
   { charId: "tank_bear", name: "แทงค์", rarity: "SSR", role: "แทงก์", theme: "bear", stats: { hp: 315, atk: 46, def: 50, spd: 14 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจ 20%" } },
   { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 240, atk: 54, def: 33, spd: 22 }, passive: { name: "Saint's Grace", desc: "ฮีลเพื่อนแล้วฮีลตัวเอง 25%" } },
-
   { charId: "sung_jinwoo", name: "ซอง จินอู", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 370, atk: 92, def: 54, spd: 28 }, passive: { name: "Monarch's Domain", desc: "ATK ทีม +15% และดูดเลือด 15%" } },
   { charId: "antares", name: "อันทเรส", rarity: "UR", role: "จอมเวท", theme: "dragon", stats: { hp: 390, atk: 98, def: 50, spd: 23 }, passive: { name: "Dragon's Fear", desc: "ลด DEF ศัตรู 20% ตั้งแต่ต้น" } },
   { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 350, atk: 80, def: 50, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฮีลทั้งทีม 25 HP ทุกเทิร์น" } }
 ];
 
-const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ตายแล้วตายเลย!", danger: "ปกติ (Permadeath)", mult: 1.00, goldBase: 120, expBase: 30, gemBase: 30000 },
-  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · ฮันเตอร์ที่ HP เหลือ 0 สูญหายถาวร", danger: "เฝ้าระวัง (Permadeath)", mult: 1.35, goldBase: 190, expBase: 45, gemBase: 4 },
-  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงาสุดอันตราย", danger: "อันตราย (Permadeath)", mult: 1.80, goldBase: 280, expBase: 65, gemBase: 5 },
-  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง (Permadeath)", mult: 2.40, goldBase: 400, expBase: 95, gemBase: 7 },
-  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต (Permadeath)", mult: 3.20, goldBase: 580, expBase: 140, gemBase: 9 },
-  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "RED GATE (Permadeath)", mult: 4.30, goldBase: 900, expBase: 220, gemBase: 14 }
+const EQUIP_TEMPLATES = [
+  { tplId: "kasaka_fang", name: "เขี้ยวพิษคาซาก้า", slot: "weapon", rarity: "R", stats: { hp: 10, atk: 14, def: 2 } },
+  { tplId: "steel_plate", name: "เกราะเหล็กฮันเตอร์", slot: "armor", rarity: "R", stats: { hp: 45, atk: 2, def: 12 } },
+  { tplId: "baruka_dagger", name: "กริชบารุก้า", slot: "weapon", rarity: "SR", stats: { hp: 20, atk: 28, def: 5 } },
+  { tplId: "red_gate_mail", name: "ชุดเกราะเรดเกต", slot: "armor", rarity: "SR", stats: { hp: 85, atk: 6, def: 22 } },
+  { tplId: "knight_killer", name: "ดาบปราบอัศวิน", slot: "weapon", rarity: "SSR", stats: { hp: 40, atk: 52, def: 10 } },
+  { tplId: "shadow_vest", name: "เสื้อคลุมเงาพิทักษ์", slot: "armor", rarity: "SSR", stats: { hp: 145, atk: 12, def: 38 } },
+  { tplId: "demon_king_dagger", name: "กริชราชันอสูร", slot: "weapon", rarity: "UR", stats: { hp: 75, atk: 88, def: 18 } },
+  { tplId: "monarch_aegis", name: "เกราะราชันแห่งเงา", slot: "armor", rarity: "UR", stats: { hp: 230, atk: 22, def: 62 } }
 ];
+
+const GATE_TIERS = [
+  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · PERMADEATH", mult: 1.0, goldBase: 120, expBase: 30, gemBase: 3 },
+  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · PERMADEATH", mult: 1.2, goldBase: 160, expBase: 38, gemBase: 4 },
+  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · PERMADEATH", mult: 1.45, goldBase: 210, expBase: 48, gemBase: 5 },
+  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HIGH RISK", mult: 1.75, goldBase: 270, expBase: 60, gemBase: 6 },
+  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · HIGH RISK", mult: 2.1, goldBase: 340, expBase: 75, gemBase: 7 },
+  { rank: "B", title: "B-Rank Gate #6", subtitle: "ป้อมอัศวินมืด", danger: "TIER 6 · BRUTAL", mult: 2.55, goldBase: 440, expBase: 98, gemBase: 9 },
+  { rank: "B+", title: "B-Rank Gate #7", subtitle: "วิหารต้องสาป", danger: "TIER 7 · BRUTAL", mult: 3.1, goldBase: 560, expBase: 125, gemBase: 11 },
+  { rank: "A", title: "A-Rank Gate #8", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 8 · LETHAL", mult: 3.75, goldBase: 720, expBase: 160, gemBase: 14 },
+  { rank: "S", title: "S-Rank / Red Gate #9", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 9 · RED GATE", mult: 4.5, goldBase: 950, expBase: 210, gemBase: 18 },
+  { rank: "SSS", title: "SSS-Rank Monarch Gate #10", subtitle: "มิติราชันมังกร", danger: "TIER 10 · APOCALYPSE", mult: 5.6, goldBase: 1350, expBase: 300, gemBase: 25 }
+];
+
+const SHOP_ITEMS = [
+  { id: "gem_pack_small", name: "ห่อผลึกมานา (30 Gems)", desc: "เพิ่ม 30 Gems ทันที", costGold: 250, gemsAdd: 30 },
+  { id: "gem_pack_big", name: "หีบผลึกมานาใหญ่ (80 Gems)", desc: "เพิ่ม 80 Gems ทันที", costGold: 600, gemsAdd: 80 },
+  { id: "daily_reset_ticket", name: "บัตรรีเซ็ตดันเจี้ยนรายวัน", desc: "คืนโควต้าดันเจี้ยนรายวัน +2 ครั้ง", costGold: 220, dailyRunsAdd: 2 },
+  { id: "gear_chest_bundle", name: "กล่องสุ่มอุปกรณ์ด่วน", desc: "สุ่มอุปกรณ์ 1 ชิ้นทันทีโดยไม่ต้องใช้เพชร", costGold: 320, freeGearRoll: true }
+];
+
+const DAILY_LOGIN_REWARDS = [
+  { day: 1, label: "วันที่ 1", gold: 200, gems: 20 },
+  { day: 2, label: "วันที่ 2", gold: 350, gems: 30 },
+  { day: 3, label: "วันที่ 3", gold: 500, gems: 45 },
+  { day: 4, label: "วันที่ 4", gold: 750, gems: 60 },
+  { day: 5, label: "วันที่ 5", gold: 1200, gems: 100 }
+];
+
+function calcHunterPower(h, inventory = []) {
+  const eff = getEffectiveStats(h, inventory);
+  return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
+}
+
+function getEffectiveStats(h, inventory = []) {
+  const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
+  const lvScale = 1 + ((h.level || 1) - 1) * 0.14;
+  let hp = Math.round(base.hp * lvScale);
+  let atk = Math.round(base.atk * lvScale);
+  let def = Math.round(base.def * lvScale);
+  const spd = base.spd || 12;
+
+  const equippedIds = [h.equipped?.weapon, h.equipped?.armor].filter(Boolean);
+  for (const eqId of equippedIds) {
+    const eq = inventory.find((x) => x.id === eqId);
+    if (eq && eq.stats) {
+      hp += Number(eq.stats.hp || 0);
+      atk += Number(eq.stats.atk || 0);
+      def += Number(eq.stats.def || 0);
+    }
+  }
+  return { hp, atk, def, spd };
+}
+
+function createEquipmentInstance(tpl) {
+  return {
+    id: "eq_" + crypto.randomBytes(5).toString("hex"),
+    tplId: tpl.tplId,
+    name: tpl.name,
+    slot: tpl.slot,
+    rarity: tpl.rarity,
+    stats: { ...tpl.stats }
+  };
+}
+
+function rollEquipment(rarityOverride = null) {
+  const r = Math.random();
+  const rarity =
+    rarityOverride ||
+    (r < 0.08 ? "UR" : r < 0.24 ? "SSR" : r < 0.55 ? "SR" : "R");
+  const pool = EQUIP_TEMPLATES.filter((x) => x.rarity === rarity);
+  const tpl = pool[Math.floor(Math.random() * pool.length)] || EQUIP_TEMPLATES[0];
+  return createEquipmentInstance(tpl);
+}
 
 function getGateInfo(gateIndex) {
   const idx = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(gateIndex) || 0));
@@ -108,15 +199,8 @@ function getGateInfo(gateIndex) {
 
 function createHunterInstance(template, customId = null) {
   const pool = CLASS_SKILLS[template.role] || CLASS_SKILLS["นักรบ"];
-  const shuffled = [...pool].sort(() => 0.5 - Math.random());
-  const skills = shuffled.slice(0, 2);
-  const power = Math.round(
-    template.stats.hp * 0.4 +
-      template.stats.atk * 2.5 +
-      template.stats.def * 1.5 +
-      template.stats.spd
-  );
-  return {
+  const skills = [...pool].sort(() => 0.5 - Math.random()).slice(0, 2);
+  const inst = {
     id: customId || "h_" + crypto.randomBytes(5).toString("hex"),
     charId: template.charId,
     name: template.name,
@@ -124,41 +208,60 @@ function createHunterInstance(template, customId = null) {
     role: template.role,
     theme: template.theme || "hunter_e",
     level: 1,
-    power,
+    equipped: { weapon: null, armor: null },
     stats: { ...template.stats },
     passive: { ...template.passive },
     skills
   };
+  inst.power = calcHunterPower(inst, []);
+  return inst;
 }
 
 function defaultSave() {
   const starter = createHunterInstance(CHARACTER_POOL[0], "hunter_001");
+  const starterWeapon = createEquipmentInstance(EQUIP_TEMPLATES[0]);
+  starter.equipped.weapon = starterWeapon.id;
+  starter.power = calcHunterPower(starter, [starterWeapon]);
   return {
     level: 1,
     exp: 0,
-    gold: 500,
+    gold: 600,
     gems: 80,
     rank: "E",
     hunters: [starter],
     team: [starter.id],
+    inventory: [starterWeapon],
     gateIndex: 0,
     deadCount: 0,
-    pity: 0
+    pity: 0,
+    arenaWins: 0,
+    dailyDungeonDate: todayKey(),
+    dailyDungeonRunsLeft: 3,
+    loginClaimDate: null,
+    loginStreak: 0
   };
 }
 
 function normalizeSave(raw) {
   const base = defaultSave();
   const s = { ...base, ...(raw || {}) };
+  if (!Array.isArray(s.inventory)) s.inventory = [];
   if (!Array.isArray(s.hunters)) s.hunters = [];
+
   s.hunters = s.hunters.map((h, i) => {
     const tpl =
       CHARACTER_POOL.find((c) => c.charId === h.charId || c.name === h.name) ||
       CHARACTER_POOL[0];
-    return {
+    const eq = {
+      weapon: h.equipped?.weapon || null,
+      armor: h.equipped?.armor || null
+    };
+    const item = {
       ...tpl,
       ...h,
       id: h.id || "h_" + i,
+      level: Math.max(1, Number(h.level) || 1),
+      equipped: eq,
       theme: h.theme || tpl.theme || "hunter_e",
       stats: { ...tpl.stats, ...(h.stats || {}) },
       passive: { ...tpl.passive, ...(h.passive || {}) },
@@ -167,21 +270,50 @@ function normalizeSave(raw) {
           ? h.skills
           : createHunterInstance(tpl).skills
     };
+    item.power = calcHunterPower(item, s.inventory);
+    return item;
   });
+
   const validIds = new Set(s.hunters.map((h) => h.id));
   if (!Array.isArray(s.team)) s.team = [];
   s.team = s.team.filter((id) => validIds.has(id)).slice(0, 4);
   if (s.team.length === 0 && s.hunters.length > 0) {
     s.team = s.hunters.slice(0, 4).map((h) => h.id);
   }
-  if (typeof s.gateIndex !== "number") {
-    s.gateIndex = Math.max(
-      0,
-      Math.min(GATE_TIERS.length - 1, Math.floor(((Number(s.floor) || 1) - 1) / 3))
-    );
+
+  s.gateIndex = Math.max(
+    0,
+    Math.min(GATE_TIERS.length - 1, Number(s.gateIndex) || 0)
+  );
+  s.deadCount = Number(s.deadCount) || 0;
+  s.arenaWins = Number(s.arenaWins) || 0;
+
+  if (s.dailyDungeonDate !== todayKey()) {
+    s.dailyDungeonDate = todayKey();
+    s.dailyDungeonRunsLeft = 3;
   }
-  if (typeof s.deadCount !== "number") s.deadCount = 0;
   return s;
+}
+
+function getGuildForUser(userId) {
+  const mem = db.prepare("SELECT * FROM guild_members WHERE user_id=?").get(userId);
+  if (!mem) return null;
+  const g = db.prepare("SELECT * FROM guilds WHERE id=?").get(mem.guild_id);
+  if (!g) return null;
+  const countRow = db
+    .prepare("SELECT COUNT(*) AS cnt FROM guild_members WHERE guild_id=?")
+    .get(g.id);
+  return { ...g, role: mem.role, memberCount: Number(countRow?.cnt || 1) };
+}
+
+function getCatalogPayload(userId) {
+  return {
+    gates: GATE_TIERS,
+    shopItems: SHOP_ITEMS,
+    loginRewards: DAILY_LOGIN_REWARDS,
+    today: todayKey(),
+    guild: getGuildForUser(userId)
+  };
 }
 
 const sessionMiddleware = session({
@@ -204,7 +336,7 @@ app.use(
   "/api",
   rateLimit({
     windowMs: 60_000,
-    limit: 120,
+    limit: 180,
     standardHeaders: true,
     legacyHeaders: false
   })
@@ -222,7 +354,7 @@ io.on("connection", (socket) => {
     [...new Map([...online.values()].map((x) => [x.userId, x.username])).values()]
   );
   socket.emit("system", {
-    text: `ยินดีต้อนรับ ${user.username} สู่ SUMMON TO DIE: GATE EDITION (ตายแล้วตายเลย!)`
+    text: `ยินดีต้อนรับ ${user.username} สู่ SHADOW HUNTER`
   });
   socket.on("chat", (msg) => {
     if (typeof msg !== "string") return;
@@ -240,6 +372,20 @@ io.on("connection", (socket) => {
 
 const requireAuth = (req, res, next) =>
   req.session.user ? next() : res.status(401).json({ error: "กรุณาเข้าสู่ระบบก่อน" });
+
+function loadAndSave(userId, mutator) {
+  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(userId);
+  const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  const extra = mutator(s) || {};
+  s.hunters.forEach((h) => {
+    h.power = calcHunterPower(h, s.inventory);
+  });
+  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
+    JSON.stringify(s),
+    userId
+  );
+  return { save: s, ...extra };
+}
 
 app.post("/api/register", async (req, res) => {
   const username = String(req.body.username || "").trim();
@@ -290,90 +436,263 @@ app.post("/api/logout", (req, res) =>
 app.get("/api/me", (req, res) => res.json({ user: req.session.user || null }));
 
 app.get("/api/save", requireAuth, (req, res) => {
-  const row = db
-    .prepare("SELECT data FROM saves WHERE user_id=?")
-    .get(req.session.user.id);
+  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(req.session.user.id);
   const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  res.json({ save: s, gates: GATE_TIERS });
+  res.json({ save: s, ...getCatalogPayload(req.session.user.id) });
 });
 
 app.post("/api/team", requireAuth, (req, res) => {
-  const id = req.session.user.id;
-  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
-  const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  const ids = Array.isArray(req.body.teamIds) ? req.body.teamIds.map(String) : [];
-  const validIds = new Set(s.hunters.map((h) => h.id));
-  const nextTeam = [...new Set(ids)].filter((x) => validIds.has(x)).slice(0, 4);
-  if (nextTeam.length === 0) {
-    return res.status(400).json({ error: "ต้องเลือกฮันเตอร์ลงทีมอย่างน้อย 1 ตัว" });
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const ids = Array.isArray(req.body.teamIds) ? req.body.teamIds.map(String) : [];
+      const validIds = new Set(s.hunters.map((h) => h.id));
+      const nextTeam = [...new Set(ids)].filter((x) => validIds.has(x)).slice(0, 4);
+      if (nextTeam.length === 0) throw new Error("ต้องเลือกฮันเตอร์ลงทีมอย่างน้อย 1 ตัว");
+      s.team = nextTeam;
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
   }
-  s.team = nextTeam;
-  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
-    JSON.stringify(s),
-    id
+});
+
+app.post("/api/hunter/levelup", requireAuth, (req, res) => {
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const h = s.hunters.find((x) => x.id === String(req.body.hunterId || ""));
+      if (!h) throw new Error("ไม่พบฮันเตอร์");
+      const costGold = (h.level || 1) * 100;
+      if (s.gold < costGold) throw new Error(`Gold ไม่พอ (ต้องใช้ ${costGold} Gold)`);
+      s.gold -= costGold;
+      h.level = (h.level || 1) + 1;
+      return { hunter: h };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/equip/toggle", requireAuth, (req, res) => {
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const h = s.hunters.find((x) => x.id === String(req.body.hunterId || ""));
+      const eq = s.inventory.find((x) => x.id === String(req.body.equipId || ""));
+      if (!h || !eq) throw new Error("ไม่พบฮันเตอร์หรืออุปกรณ์");
+      h.equipped = h.equipped || { weapon: null, armor: null };
+      if (h.equipped[eq.slot] === eq.id) {
+        h.equipped[eq.slot] = null;
+      } else {
+        s.hunters.forEach((other) => {
+          if (other.id !== h.id && other.equipped && other.equipped[eq.slot] === eq.id) {
+            other.equipped[eq.slot] = null;
+          }
+        });
+        h.equipped[eq.slot] = eq.id;
+      }
+      return { hunter: h };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/equip/roll", requireAuth, (req, res) => {
+  try {
+    const payWith = req.body.payWith === "gold" ? "gold" : "gems";
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (payWith === "gold") {
+        if (s.gold < 250) throw new Error("Gold ไม่พอ (ต้องใช้ 250 Gold)");
+        s.gold -= 250;
+      } else {
+        if (s.gems < 10) throw new Error("Gems ไม่พอ (ต้องใช้ 10 Gems)");
+        s.gems -= 10;
+      }
+      const item = rollEquipment();
+      s.inventory.push(item);
+      return { item };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/shop/buy", requireAuth, (req, res) => {
+  try {
+    const itemDef = SHOP_ITEMS.find((x) => x.id === String(req.body.itemId || ""));
+    if (!itemDef) return res.status(404).json({ error: "ไม่พบสินค้า" });
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.gold < itemDef.costGold) throw new Error("Gold ไม่เพียงพอ");
+      s.gold -= itemDef.costGold;
+      if (itemDef.gemsAdd) s.gems += itemDef.gemsAdd;
+      if (itemDef.dailyRunsAdd) {
+        s.dailyDungeonRunsLeft = (s.dailyDungeonRunsLeft || 0) + itemDef.dailyRunsAdd;
+      }
+      let rolled = null;
+      if (itemDef.freeGearRoll) {
+        rolled = rollEquipment();
+        s.inventory.push(rolled);
+      }
+      return { bought: itemDef, rolled };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/login-reward/claim", requireAuth, (req, res) => {
+  try {
+    const today = todayKey();
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.loginClaimDate === today) {
+        throw new Error("รับรางวัลล็อกอินของวันนี้ไปแล้ว");
+      }
+      s.loginClaimDate = today;
+      s.loginStreak = (Number(s.loginStreak) || 0) + 1;
+      const idx = (s.loginStreak - 1) % DAILY_LOGIN_REWARDS.length;
+      const rew = DAILY_LOGIN_REWARDS[idx];
+      s.gold += rew.gold;
+      s.gems += rew.gems;
+      return { claimed: rew, streak: s.loginStreak };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/guild/create", requireAuth, (req, res) => {
+  const uid = req.session.user.id;
+  const name = String(req.body.name || "").trim();
+  if (!/^[a-zA-Z0-9ก-๙_ ]{3,20}$/.test(name)) {
+    return res.status(400).json({ error: "ชื่อกิลต้องยาว 3–20 ตัวอักษร" });
+  }
+  if (getGuildForUser(uid)) {
+    return res.status(400).json({ error: "คุณสังกัดกิลอยู่แล้ว" });
+  }
+  try {
+    const info = db
+      .prepare("INSERT INTO guilds(name,leader_id,level,exp) VALUES(?,?,1,0)")
+      .run(name, uid);
+    db.prepare("INSERT INTO guild_members(user_id,guild_id,role) VALUES(?,?,'LEADER')").run(
+      uid,
+      Number(info.lastInsertRowid)
+    );
+    res.json({ guild: getGuildForUser(uid) });
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) {
+      return res.status(409).json({ error: "มีชื่อกิลนี้แล้ว" });
+    }
+    res.status(500).json({ error: "สร้างกิลไม่สำเร็จ" });
+  }
+});
+
+app.post("/api/guild/join", requireAuth, (req, res) => {
+  const uid = req.session.user.id;
+  if (getGuildForUser(uid)) {
+    return res.status(400).json({ error: "คุณสังกัดกิลอยู่แล้ว" });
+  }
+  const guildId = Number(req.body.guildId);
+  const g = db.prepare("SELECT * FROM guilds WHERE id=?").get(guildId);
+  if (!g) return res.status(404).json({ error: "ไม่พบกิลนี้" });
+  db.prepare("INSERT INTO guild_members(user_id,guild_id,role) VALUES(?,?,'MEMBER')").run(
+    uid,
+    guildId
   );
-  res.json({ save: s });
+  res.json({ guild: getGuildForUser(uid) });
+});
+
+app.get("/api/guild/list", requireAuth, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT g.id, g.name, g.level, g.exp, COUNT(m.user_id) AS memberCount
+       FROM guilds g LEFT JOIN guild_members m ON g.id = m.guild_id
+       GROUP BY g.id ORDER BY g.level DESC, g.id DESC LIMIT 20`
+    )
+    .all();
+  res.json({ guilds: rows, currentGuild: getGuildForUser(req.session.user.id) });
+});
+
+app.post("/api/guild/donate", requireAuth, (req, res) => {
+  const uid = req.session.user.id;
+  const g = getGuildForUser(uid);
+  if (!g) return res.status(400).json({ error: "คุณยังไม่มีกิล" });
+  try {
+    const out = loadAndSave(uid, (s) => {
+      if (s.gold < 200) throw new Error("ต้องใช้ 200 Gold เพื่อบริจาคให้กิล");
+      s.gold -= 200;
+    });
+    let nextExp = g.exp + 50;
+    let nextLv = g.level;
+    while (nextExp >= nextLv * 100) {
+      nextExp -= nextLv * 100;
+      nextLv++;
+    }
+    db.prepare("UPDATE guilds SET level=?, exp=? WHERE id=?").run(nextLv, nextExp, g.id);
+    res.json({ ...out, guild: getGuildForUser(uid) });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 app.post("/api/gate/select", requireAuth, (req, res) => {
-  const id = req.session.user.id;
-  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
-  const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  const idx = Number(req.body.gateIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= GATE_TIERS.length) {
-    return res.status(400).json({ error: "แรงก์เกตไม่ถูกต้อง" });
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const idx = Number(req.body.gateIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= GATE_TIERS.length) {
+        throw new Error("แรงก์เกตไม่ถูกต้อง");
+      }
+      s.gateIndex = idx;
+      return { gate: getGateInfo(idx) };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
   }
-  s.gateIndex = idx;
-  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
-    JSON.stringify(s),
-    id
-  );
-  res.json({ save: s, gate: getGateInfo(idx) });
 });
 
 app.post("/api/summon", requireAuth, (req, res) => {
-  const id = req.session.user.id;
-  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
-  const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  if (s.gems < 10) {
-    return res.status(400).json({ error: "เพชรไม่เพียงพอ ต้องใช้ 10 เพชร" });
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.gems < 10) throw new Error("เพชรไม่เพียงพอ ต้องใช้ 10 เพชร");
+      s.gems -= 10;
+      s.pity = (s.pity || 0) + 1;
+      const r = Math.random();
+      const rarity =
+        s.pity >= 35
+          ? "UR"
+          : r < 0.05
+          ? "UR"
+          : r < 0.18
+          ? "SSR"
+          : r < 0.45
+          ? "SR"
+          : "R";
+      const pool = CHARACTER_POOL.filter((x) => x.rarity === rarity);
+      const template = pool[Math.floor(Math.random() * pool.length)];
+      const hero = createHunterInstance(template);
+      s.hunters.push(hero);
+      if (s.team.length < 4) s.team.push(hero.id);
+      if (rarity === "UR" || rarity === "SSR") s.pity = 0;
+      return { hero };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
   }
-  s.gems -= 10;
-  s.pity = (s.pity || 0) + 1;
-  const r = Math.random();
-  const rarity =
-    s.pity >= 35
-      ? "UR"
-      : r < 0.05
-      ? "UR"
-      : r < 0.18
-      ? "SSR"
-      : r < 0.45
-      ? "SR"
-      : "R";
-  const pool = CHARACTER_POOL.filter((x) => x.rarity === rarity);
-  const template = pool[Math.floor(Math.random() * pool.length)];
-  const hero = createHunterInstance(template);
-  s.hunters.push(hero);
-  if (s.team.length < 4) s.team.push(hero.id);
-  if (rarity === "UR" || rarity === "SSR") s.pity = 0;
-  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
-    JSON.stringify(s),
-    id
-  );
-  res.json({ hero, save: s });
 });
 
-function simulateGateBattle(s, gateInfo) {
+function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel }) {
   const orderedHunters = [
     ...s.team.map((tid) => s.hunters.find((h) => h.id === tid)).filter(Boolean),
     ...s.hunters.filter((h) => !s.team.includes(h.id))
   ].slice(0, 4);
 
   const team = orderedHunters.map((h, idx) => {
-    const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
-    const lvScale = 1 + ((h.level || 1) - 1) * 0.12;
-    const maxHp = Math.round(base.hp * lvScale);
+    const eff = getEffectiveStats(h, s.inventory);
     return {
       hunterId: h.id,
       instanceId: "ally_" + idx,
@@ -383,51 +702,50 @@ function simulateGateBattle(s, gateInfo) {
       rarity: h.rarity,
       role: h.role,
       theme: h.theme || "hunter_e",
-      maxHp,
-      currentHp: maxHp,
+      maxHp: eff.hp,
+      currentHp: eff.hp,
       shield: h.charId === "kim_sangshik" ? 30 : 0,
-      atk: Math.round(base.atk * lvScale),
-      def: Math.round(base.def * lvScale),
-      spd: base.spd,
+      atk: eff.atk,
+      def: eff.def,
+      spd: eff.spd,
       skills:
-        h.skills && h.skills.length
+        Array.isArray(h.skills) && h.skills.length
           ? h.skills
           : CLASS_SKILLS["นักรบ"].slice(0, 2),
       passiveUsed: false
     };
   });
 
-  const scale = gateInfo.mult;
   const enemies = [
     {
       instanceId: "enemy_0",
       side: "enemy",
-      charId: "gate_mob",
-      name: `อสูรในเกต [${gateInfo.rank}]`,
-      rarity: gateInfo.rank === "S" ? "SR" : "R",
+      charId: "mob",
+      name: `${enemyLabel} Vanguard`,
+      rarity: mult >= 3 ? "SR" : "R",
       role: "นักรบ",
-      theme: gateInfo.rank === "S" ? "shadow" : "goblin",
-      maxHp: Math.round(125 * scale),
-      currentHp: Math.round(125 * scale),
+      theme: mult >= 3 ? "shadow" : "goblin",
+      maxHp: Math.round(125 * mult),
+      currentHp: Math.round(125 * mult),
       shield: 0,
-      atk: Math.round(21 * scale),
-      def: Math.round(10 * scale),
+      atk: Math.round(21 * mult),
+      def: Math.round(10 * mult),
       spd: 11,
       skills: [CLASS_SKILLS["นักรบ"][0]]
     },
     {
       instanceId: "enemy_1",
       side: "enemy",
-      charId: "gate_boss",
-      name: `บอสผู้เฝ้าเกต ${gateInfo.rank}`,
-      rarity: gateInfo.rank === "S" || gateInfo.rank === "A" ? "UR" : "SSR",
+      charId: "boss",
+      name: `${enemyLabel} Commander`,
+      rarity: mult >= 3.5 ? "UR" : "SSR",
       role: "จอมเวท",
-      theme: gateInfo.rank === "S" ? "dragon" : "brute",
-      maxHp: Math.round(195 * scale),
-      currentHp: Math.round(195 * scale),
+      theme: mult >= 3.5 ? "dragon" : "brute",
+      maxHp: Math.round(195 * mult),
+      currentHp: Math.round(195 * mult),
       shield: 0,
-      atk: Math.round(27 * scale),
-      def: Math.round(14 * scale),
+      atk: Math.round(27 * mult),
+      def: Math.round(14 * mult),
       spd: 14,
       skills: [CLASS_SKILLS["นักรบ"][1], CLASS_SKILLS["จอมเวท"][0]]
     }
@@ -468,7 +786,7 @@ function simulateGateBattle(s, gateInfo) {
               targetHp: ally.currentHp,
               targetMaxHp: ally.maxHp,
               targetShield: ally.shield,
-              log: `[พาสซีพ] ${a.name} ฟื้นฟู ${ally.name} +25 HP (${ally.currentHp}/${ally.maxHp})`
+              log: `[พาสซีพ] ${a.name} ฮีล ${ally.name} +25 HP (${ally.currentHp}/${ally.maxHp})`
             });
           });
       }
@@ -497,17 +815,12 @@ function simulateGateBattle(s, gateInfo) {
         skill.type === "shield_all" ||
         skill.type === "shield"
       ) {
-        let healTargets = [];
-        if (skill.type === "heal_all" || skill.type === "shield_all") {
-          healTargets = allies;
-        } else if (skill.type === "shield") {
-          healTargets = [actor];
-        } else {
-          const lowest = [...allies].sort(
-            (a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp
-          )[0];
-          healTargets = [lowest];
-        }
+        const healTargets =
+          skill.type === "heal_all" || skill.type === "shield_all"
+            ? allies
+            : skill.type === "shield"
+            ? [actor]
+            : [[...allies].sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0]];
 
         healTargets.forEach((t) => {
           if (skill.type.includes("shield")) {
@@ -567,9 +880,7 @@ function simulateGateBattle(s, gateInfo) {
       }
 
       const hitTargets =
-        skill.type === "aoe"
-          ? foes
-          : [foes[Math.floor(Math.random() * foes.length)]];
+        skill.type === "aoe" ? foes : [foes[Math.floor(Math.random() * foes.length)]];
 
       hitTargets.forEach((target) => {
         if (target.currentHp <= 0) return;
@@ -606,7 +917,6 @@ function simulateGateBattle(s, gateInfo) {
         if (target.charId === "shadow_knight") rawDmg *= 0.85;
 
         const finalDmg = Math.max(5, Math.round(rawDmg));
-
         let hpLoss = finalDmg;
         if (target.shield > 0) {
           if (target.shield >= finalDmg) {
@@ -618,6 +928,9 @@ function simulateGateBattle(s, gateInfo) {
           }
         }
         target.currentHp = Math.max(0, target.currentHp - hpLoss);
+
+        const lethalAlly =
+          allowPermadeath && target.side === "ally" && target.currentHp <= 0;
 
         events.push({
           type: "damage",
@@ -631,9 +944,7 @@ function simulateGateBattle(s, gateInfo) {
           targetShield: target.shield,
           log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${
             isCrit ? " (CRIT!)" : ""
-          } (${target.currentHp}/${target.maxHp})${
-            target.side === "ally" && target.currentHp <= 0 ? " [ตายถาวร!]" : ""
-          }`
+          } (${target.currentHp}/${target.maxHp})${lethalAlly ? " [ตายถาวร!]" : ""}`
         });
 
         if (
@@ -665,6 +976,8 @@ function simulateGateBattle(s, gateInfo) {
         if (target.charId === "tank_bear" && finalDmg > 0) {
           const refDmg = Math.max(1, Math.round(finalDmg * 0.2));
           actor.currentHp = Math.max(0, actor.currentHp - refDmg);
+          const lethalActor =
+            allowPermadeath && actor.side === "ally" && actor.currentHp <= 0;
           events.push({
             type: "damage",
             attackerId: target.instanceId,
@@ -676,7 +989,7 @@ function simulateGateBattle(s, gateInfo) {
             targetMaxHp: actor.maxHp,
             targetShield: actor.shield,
             log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg}${
-              actor.side === "ally" && actor.currentHp <= 0 ? " [ตายถาวร!]" : ""
+              lethalActor ? " [ตายถาวร!]" : ""
             }`
           });
         }
@@ -684,7 +997,7 @@ function simulateGateBattle(s, gateInfo) {
     }
   }
 
-  const deadAllies = team.filter((a) => a.currentHp <= 0);
+  const deadAllies = allowPermadeath ? team.filter((a) => a.currentHp <= 0) : [];
   const win = enemies.every((e) => e.currentHp <= 0);
   const mapUnit = (u) => ({
     instanceId: u.instanceId,
@@ -698,7 +1011,9 @@ function simulateGateBattle(s, gateInfo) {
 
   return {
     win,
-    gate: gateInfo,
+    title,
+    danger,
+    allowPermadeath,
     deadHunterIds: deadAllies.map((a) => a.hunterId),
     deadHunterNames: deadAllies.map((a) => a.name),
     initialAllies: team.map(mapUnit),
@@ -707,68 +1022,152 @@ function simulateGateBattle(s, gateInfo) {
   };
 }
 
+function grantExpAndRank(s, expGain) {
+  s.exp += expGain;
+  while (s.exp >= s.level * 100) {
+    s.exp -= s.level * 100;
+    s.level++;
+    s.hunters.forEach((h) => {
+      h.level = (h.level || 1) + 1;
+    });
+    s.rank =
+      s.level >= 35
+        ? "SSS"
+        : s.level >= 25
+        ? "S"
+        : s.level >= 18
+        ? "A"
+        : s.level >= 10
+        ? "B"
+        : s.level >= 5
+        ? "C"
+        : s.level >= 3
+        ? "D"
+        : "E";
+  }
+}
+
 app.post("/api/dungeon/clear", requireAuth, (req, res) => {
-  const id = req.session.user.id;
-  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
-  const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  if (s.hunters.length === 0) {
-    return res
-      .status(400)
-      .json({ error: "ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อนบุกเกต" });
-  }
-
-  const gateInfo = getGateInfo(s.gateIndex);
-  const battle = simulateGateBattle(s, gateInfo);
-
-  // กลไก Permadeath (ตายถาวรแบบ SUMMON TO DIE): ฮันเตอร์ที่ HP เหลือ 0 ถูกลบถาวร
-  if (battle.deadHunterIds.length > 0) {
-    const deadSet = new Set(battle.deadHunterIds);
-    s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
-    s.team = s.team.filter((tid) => !deadSet.has(tid));
-    s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
-    if (s.team.length === 0 && s.hunters.length > 0) {
-      s.team = [s.hunters[0].id];
-    }
-  }
-
-  let reward = { gold: 0, exp: 0, gems: 0 };
-  if (battle.win) {
-    reward = {
-      gold: gateInfo.goldBase,
-      exp: gateInfo.expBase,
-      gems: gateInfo.gemBase
-    };
-    s.gold += reward.gold;
-    s.gems += reward.gems;
-    s.exp += reward.exp;
-    while (s.exp >= s.level * 100) {
-      s.exp -= s.level * 100;
-      s.level++;
-      s.hunters.forEach((h) => {
-        h.level = (h.level || 1) + 1;
+  try {
+    const gateInfo = getGateInfo(req.body.gateIndex ?? undefined);
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) {
+        throw new Error("ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อน");
+      }
+      s.gateIndex = gateInfo.gateIndex;
+      const battle = simulateBattle(s, {
+        title: gateInfo.title,
+        danger: gateInfo.danger,
+        mult: gateInfo.mult,
+        allowPermadeath: true,
+        enemyLabel: `อสูรเกต ${gateInfo.rank}`
       });
-      s.rank =
-        s.level >= 30
-          ? "S"
-          : s.level >= 20
-          ? "A"
-          : s.level >= 12
-          ? "B"
-          : s.level >= 6
-          ? "C"
-          : s.level >= 3
-          ? "D"
-          : "E";
-    }
-    if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
+
+      if (battle.deadHunterIds.length > 0) {
+        const deadSet = new Set(battle.deadHunterIds);
+        s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
+        s.team = s.team.filter((tid) => !deadSet.has(tid));
+        s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) {
+          s.team = [s.hunters[0].id];
+        }
+      }
+
+      let reward = { gold: 0, exp: 0, gems: 0 };
+      if (battle.win) {
+        reward = {
+          gold: gateInfo.goldBase,
+          exp: gateInfo.expBase,
+          gems: gateInfo.gemBase
+        };
+        s.gold += reward.gold;
+        s.gems += reward.gems;
+        grantExpAndRank(s, reward.exp);
+        if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
+      }
+
+      return { win: battle.win, battle, reward };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
   }
+});
 
-  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
-    JSON.stringify(s),
-    id
-  );
+app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.dailyDungeonDate !== todayKey()) {
+        s.dailyDungeonDate = todayKey();
+        s.dailyDungeonRunsLeft = 3;
+      }
+      if (s.hunters.length === 0) throw new Error("ไม่มีฮันเตอร์ในบัญชี");
+      if (s.dailyDungeonRunsLeft <= 0) {
+        throw new Error("ใช้โควต้าดันเจี้ยนรายวันครบแล้ว (หรือซื้อบัตรรีเซ็ตในร้านค้า)");
+      }
+      s.dailyDungeonRunsLeft--;
 
-  res.json({ win: battle.win, battle, reward, save: s });
+      const battle = simulateBattle(s, {
+        title: "Daily Dungeon · หอคอยผลึกมานา",
+        danger: "DAILY · PERMADEATH",
+        mult: 1.55,
+        allowPermadeath: true,
+        enemyLabel: "ผู้พิทักษ์ดันเจี้ยน"
+      });
+
+      if (battle.deadHunterIds.length > 0) {
+        const deadSet = new Set(battle.deadHunterIds);
+        s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
+        s.team = s.team.filter((tid) => !deadSet.has(tid));
+        s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) s.team = [s.hunters[0].id];
+      }
+
+      let reward = { gold: 0, exp: 0, gems: 0 };
+      let droppedEquip = null;
+      if (battle.win) {
+        reward = { gold: 240, exp: 55, gems: 12 };
+        s.gold += reward.gold;
+        s.gems += reward.gems;
+        grantExpAndRank(s, reward.exp);
+        droppedEquip = rollEquipment();
+        s.inventory.push(droppedEquip);
+      }
+
+      return { win: battle.win, battle, reward, droppedEquip };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/arena/fight", requireAuth, (req, res) => {
+  try {
+    const tier = Math.max(1, Math.min(5, Number(req.body.tier) || 1));
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) throw new Error("ต้องมีฮันเตอร์อย่างน้อย 1 ตัว");
+      const battle = simulateBattle(s, {
+        title: `Arena PvP · Bracket ${tier}`,
+        danger: "NO PERMADEATH (ปลอดภัย)",
+        mult: 0.9 + tier * 0.45,
+        allowPermadeath: false,
+        enemyLabel: `Rival Hunter #${tier}`
+      });
+      let reward = { gold: 0, exp: 0, gems: 0 };
+      if (battle.win) {
+        s.arenaWins = (s.arenaWins || 0) + 1;
+        reward = { gold: 150 * tier, exp: 35 * tier, gems: 5 * tier };
+        s.gold += reward.gold;
+        s.gems += reward.gems;
+        grantExpAndRank(s, reward.exp);
+      }
+      return { win: battle.win, battle, reward };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 app.get("*", (req, res) =>
