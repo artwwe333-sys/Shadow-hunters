@@ -11,7 +11,7 @@ const rateLimit = require("express-rate-limit");
 const { Server } = require("socket.io");
 
 const app = express();
-app.set("trust proxy", 1); // แก้ ValidationError บน Render
+app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
@@ -35,66 +35,83 @@ CREATE TABLE IF NOT EXISTS saves (
 `);
 
 // ==========================================
-// 1. กองสกิลแบ่งตามสายอาชีพ (สุ่ม 2 สกิลเมื่อได้ตัวละคร)
+// กองสกิลแบ่งตามสายอาชีพ (สุ่ม 2 สกิลเมื่อได้ตัวละคร)
 // ==========================================
 const CLASS_SKILLS = {
   "นักรบ": [
-    { id: "cleave", name: "Cleave (ฟันผ่า)", type: "damage", mult: 1.35, desc: "โจมตีรุนแรง 135% ของ ATK" },
-    { id: "armor_break", name: "Armor Break (ทลายเกราะ)", type: "debuff_dmg", mult: 1.15, desc: "ดาเมจ 115% และลด DEF ศัตรู 30%" },
-    { id: "mutilate", name: "Mutilate (กระหน่ำฟัน)", type: "damage", mult: 1.45, desc: "ฟันต่อเนื่องสร้างดาเมจ 145%" },
-    { id: "battle_cry", name: "Battle Cry (คำรามปลุกใจ)", type: "buff_atk", mult: 0.30, desc: "เพิ่ม ATK ตนเอง 30% และโจมตีปกติ" }
+    { id: "cleave", name: "Cleave", type: "damage", mult: 1.35, desc: "โจมตีรุนแรง 135% ATK" },
+    { id: "armor_break", name: "Armor Break", type: "debuff_dmg", mult: 1.15, desc: "ดาเมจ 115% และลด DEF ศัตรู 30%" },
+    { id: "mutilate", name: "Mutilate", type: "damage", mult: 1.45, desc: "ฟันต่อเนื่อง 145% ATK" },
+    { id: "battle_cry", name: "Battle Cry", type: "buff_atk", mult: 0.30, desc: "เพิ่ม ATK ตนเอง 30%" }
   ],
   "นักฆ่า": [
-    { id: "vital_strike", name: "Vital Strike (จู่โจมจุดตาย)", type: "crit_dmg", mult: 1.40, critBonus: 0.45, desc: "ดาเมจ 140% โอกาสคริติคอลสูง" },
-    { id: "shadow_step", name: "Shadow Step (ก้าวพริบตา)", type: "damage", mult: 1.30, desc: "พุ่งแทงความเร็วสูง 130% ของ ATK" },
-    { id: "bloodlust", name: "Bloodlust (กระหายเลือด)", type: "lifesteal", mult: 1.25, desc: "ดาเมจ 125% และดูดเลือด 30%" },
-    { id: "ambush", name: "Ambush (ลอบเร้น)", type: "crit_dmg", mult: 1.55, critBonus: 0.30, desc: "ลอบโจมตีสร้างดาเมจ 155%" }
+    { id: "vital_strike", name: "Vital Strike", type: "crit_dmg", mult: 1.40, critBonus: 0.45, desc: "ดาเมจ 140% คริสูง" },
+    { id: "shadow_step", name: "Shadow Step", type: "damage", mult: 1.30, desc: "พุ่งแทง 130% ATK" },
+    { id: "bloodlust", name: "Bloodlust", type: "lifesteal", mult: 1.25, desc: "ดาเมจ 125% ดูดเลือด 30%" },
+    { id: "ambush", name: "Ambush", type: "crit_dmg", mult: 1.55, critBonus: 0.30, desc: "ลอบโจมตี 155% ATK" }
   ],
   "แทงก์": [
-    { id: "shield_bash", name: "Shield Bash (กระแทกโล่)", type: "def_dmg", mult: 1.50, desc: "สร้างดาเมจ 150% จากค่า DEF" },
-    { id: "iron_wall", name: "Iron Wall (กำแพงเหล็ก)", type: "shield", mult: 0.30, desc: "สร้างโล่ป้องกัน 30% ของ HP สูงสุด" },
-    { id: "taunt", name: "Taunt (ยั่วยุ)", type: "shield", mult: 0.20, desc: "สร้างโล่ 20% HP และดึงดูดการโจมตี" },
-    { id: "heavy_slam", name: "Heavy Slam (ทุบปฐพี)", type: "damage", mult: 1.15, desc: "โจมตีหนัก 115% ของ ATK" }
+    { id: "shield_bash", name: "Shield Bash", type: "def_dmg", mult: 1.50, desc: "ดาเมจ 150% จาก DEF" },
+    { id: "iron_wall", name: "Iron Wall", type: "shield", mult: 0.30, desc: "สร้างโล่ 30% HP สูงสุด" },
+    { id: "taunt", name: "Taunt", type: "shield", mult: 0.22, desc: "สร้างโล่ 22% HP" },
+    { id: "heavy_slam", name: "Heavy Slam", type: "damage", mult: 1.15, desc: "ทุบเป้าหมาย 115% ATK" }
   ],
   "จอมเวท": [
-    { id: "dragon_flame", name: "Dragon Flame (เพลิงมังกร)", type: "aoe", mult: 1.05, desc: "เผาผลาญศัตรูทั้งหมด 105% ของ ATK" },
-    { id: "mana_drain", name: "Mana Drain (ดูดกลืนพลัง)", type: "lifesteal", mult: 1.20, desc: "ดาเมจเวท 120% ฟื้นฟู HP 35%" },
-    { id: "gravity_prison", name: "Gravity Prison (กรงแรงโน้มถ่วง)", type: "debuff_dmg", mult: 1.15, desc: "ดาเมจเวท 115% ลดเกราะศัตรู" },
-    { id: "arcane_blast", name: "Arcane Blast (ระเบิดอาคม)", type: "damage", mult: 1.50, desc: "ยิงพลังเวทเดี่ยว 150% ของ ATK" }
+    { id: "dragon_flame", name: "Dragon Flame", type: "aoe", mult: 1.05, desc: "เผาผลาญศัตรูทั้งหมด 105% ATK" },
+    { id: "mana_drain", name: "Mana Drain", type: "lifesteal", mult: 1.20, desc: "ดาเมจเวท 120% ดูดเลือด 35%" },
+    { id: "gravity_prison", name: "Gravity Prison", type: "debuff_dmg", mult: 1.15, desc: "ดาเมจเวท 115% ลด DEF ศัตรู" },
+    { id: "arcane_blast", name: "Arcane Blast", type: "damage", mult: 1.50, desc: "ยิงอาคมเดี่ยว 150% ATK" }
   ],
   "ฮีลเลอร์": [
-    { id: "healing_touch", name: "Healing Touch (สัมผัสฟื้นฟู)", type: "heal_single", mult: 1.40, desc: "ฟื้นฟู HP เพื่อนที่เลือดน้อยสุด 140% ATK" },
-    { id: "group_blessing", name: "Group Blessing (พรคุ้มครอง)", type: "heal_all", mult: 0.75, desc: "ฟื้นฟู HP ทั้งทีม 75% ของ ATK" },
-    { id: "purify_shield", name: "Purify & Shield (เกราะศักดิ์สิทธิ์)", type: "shield_all", mult: 0.25, desc: "มอบโล่ป้องกันให้ทีม 25% ของ ATK" },
-    { id: "vital_surge", name: "Vital Surge (กระแสพลังชีวิต)", type: "heal_single", mult: 1.75, desc: "ฟื้นฟูฉุกเฉิน 175% ของ ATK" }
+    { id: "healing_touch", name: "Healing Touch", type: "heal_single", mult: 1.40, desc: "ฮีลเพื่อนเลือดน้อยสุด 140% ATK" },
+    { id: "group_blessing", name: "Group Blessing", type: "heal_all", mult: 0.75, desc: "ฮีลทั้งทีม 75% ATK" },
+    { id: "purify_shield", name: "Purify & Shield", type: "shield_all", mult: 0.25, desc: "มอบโล่ให้ทีม 25% ATK" },
+    { id: "vital_surge", name: "Vital Surge", type: "heal_single", mult: 1.75, desc: "ฮีลฉุกเฉิน 175% ATK" }
   ]
 };
 
 // ==========================================
-// 2. รายชื่อตัวละคร Solo Leveling ระดับ R - UR พร้อมพาสซีพ
+// ตัวละคร Solo Leveling ระดับ R - UR (พร้อม theme สำหรับวาดตัวละครจริง)
 // ==========================================
 const CHARACTER_POOL = [
   // R
-  { charId: "shadow_infantry", name: "ทหารเงาทั่วไป", rarity: "R", role: "นักรบ", stats: { hp: 110, atk: 22, def: 12, spd: 12 }, passive: { name: "Endless March", desc: "เมื่อ HP ต่ำกว่า 50% ดาเมจเพิ่มขึ้น 20%" } },
-  { charId: "e_rank_hunter", name: "ฮันเตอร์แรงก์ E", rarity: "R", role: "แทงก์", stats: { hp: 130, atk: 18, def: 16, spd: 10 }, passive: { name: "Survival Instinct", desc: "ลดดาเมจที่ได้รับครั้งแรกในเกม 35%" } },
-  { charId: "goblin_scout", name: "กอบลินสอดแนม", rarity: "R", role: "นักฆ่า", stats: { hp: 95, atk: 25, def: 9, spd: 16 }, passive: { name: "Hit and Run", desc: "เพิ่มโอกาสคริติคอล 15%" } },
-  { charId: "d_rank_healer", name: "ฮันเตอร์แรงก์ D สายสนับสนุน", rarity: "R", role: "ฮีลเลอร์", stats: { hp: 115, atk: 20, def: 13, spd: 12 }, passive: { name: "Field Aid", desc: "ฮีลเป้าหมายที่ HP ต่ำกว่า 40% แรงขึ้น 20%" } },
+  { charId: "shadow_infantry", name: "ทหารเงา", rarity: "R", role: "นักรบ", theme: "shadow", stats: { hp: 115, atk: 24, def: 13, spd: 12 }, passive: { name: "Endless March", desc: "HP < 50% ดาเมจ +20%" } },
+  { charId: "e_rank_hunter", name: "ฮันเตอร์แรงก์ E", rarity: "R", role: "แทงก์", theme: "hunter_e", stats: { hp: 135, atk: 19, def: 17, spd: 10 }, passive: { name: "Survival Instinct", desc: "ลดดาเมจแรก 35%" } },
+  { charId: "goblin_scout", name: "กอบลินสอดแนม", rarity: "R", role: "นักฆ่า", theme: "goblin", stats: { hp: 100, atk: 26, def: 10, spd: 16 }, passive: { name: "Hit and Run", desc: "โอกาสคริติคอล +15%" } },
+  { charId: "d_rank_healer", name: "ฮันเตอร์ฮีลแรงก์ D", rarity: "R", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 120, atk: 22, def: 14, spd: 12 }, passive: { name: "Field Aid", desc: "ฮีลเป้า HP < 40% แรงขึ้น 20%" } },
   // SR
-  { charId: "kim_sangshik", name: "คิม ซังชิก", rarity: "SR", role: "แทงก์", stats: { hp: 180, atk: 30, def: 24, spd: 13 }, passive: { name: "Veteran's Resolve", desc: "เริ่มเกมได้รับโล่ป้องกัน 30 หน่วย" } },
-  { charId: "hwang_dongsuk", name: "ฮวัง ดงซอก", rarity: "SR", role: "นักรบ", stats: { hp: 190, atk: 38, def: 20, spd: 11 }, passive: { name: "Ruthless", desc: "สร้างดาเมจแรงขึ้น 20% ใส่เป้าหมายที่บาดเจ็บ" } },
-  { charId: "shadow_knight", name: "อัศวินเงาชั้นสูง", rarity: "SR", role: "นักรบ", stats: { hp: 175, atk: 36, def: 25, spd: 14 }, passive: { name: "Shadow Armor", desc: "ลดความเสียหายที่ได้รับลง 15%" } },
-  { charId: "lee_joohee", name: "อี จูฮี", rarity: "SR", role: "ฮีลเลอร์", stats: { hp: 165, atk: 32, def: 20, spd: 15 }, passive: { name: "Cautious Healer", desc: "ประสิทธิภาพการฮีลเพิ่มขึ้น 25%" } },
+  { charId: "kim_sangshik", name: "คิม ซังชิก", rarity: "SR", role: "แทงก์", theme: "hunter_e", stats: { hp: 185, atk: 32, def: 25, spd: 13 }, passive: { name: "Veteran's Resolve", desc: "เริ่มเกมมีโล่ 30 หน่วย" } },
+  { charId: "hwang_dongsuk", name: "ฮวัง ดงซอก", rarity: "SR", role: "นักรบ", theme: "brute", stats: { hp: 195, atk: 40, def: 21, spd: 11 }, passive: { name: "Ruthless", desc: "ตีเป้าไม่เต็ม HP แรงขึ้น 20%" } },
+  { charId: "shadow_knight", name: "อัศวินเงา", rarity: "SR", role: "นักรบ", theme: "shadow", stats: { hp: 180, atk: 38, def: 26, spd: 14 }, passive: { name: "Shadow Armor", desc: "รับดาเมจน้อยลง 15%" } },
+  { charId: "lee_joohee", name: "อี จูฮี", rarity: "SR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 170, atk: 35, def: 21, spd: 15 }, passive: { name: "Cautious Healer", desc: "พลังฮีล +25%" } },
   // SSR
-  { charId: "cha_haein", name: "ชา แฮอิน", rarity: "SSR", role: "นักฆ่า", stats: { hp: 230, atk: 58, def: 28, spd: 24 }, passive: { name: "Sword Dancer", desc: "โจมตีติดคริติคอลแรงขึ้นและเจาะเกราะ 25%" } },
-  { charId: "igris", name: "อิกริส", rarity: "SSR", role: "นักรบ", stats: { hp: 250, atk: 60, def: 34, spd: 21 }, passive: { name: "Knight's Honor", desc: "โจมตีศัตรูที่ HP ต่ำกว่า 50% แรงขึ้น 35%" } },
-  { charId: "beru", name: "เบลลอน", rarity: "SSR", role: "นักฆ่า", stats: { hp: 240, atk: 64, def: 30, spd: 25 }, passive: { name: "Predator", desc: "ดูดเลือด 20% จากทุกการโจมตี" } },
-  { charId: "tank_bear", name: "แทงค์", rarity: "SSR", role: "แทงก์", stats: { hp: 310, atk: 44, def: 48, spd: 14 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจ 20% กลับใส่ผู้โจมตี" } },
-  { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", stats: { hp: 235, atk: 50, def: 32, spd: 22 }, passive: { name: "Saint's Grace", desc: "เมื่อฮีลเพื่อน จะฟื้นฟู HP ตัวเอง 25% ของยอดฮีล" } },
+  { charId: "cha_haein", name: "ชา แฮอิน", rarity: "SSR", role: "นักฆ่า", theme: "cha", stats: { hp: 235, atk: 62, def: 29, spd: 24 }, passive: { name: "Sword Dancer", desc: "คริติคอลเจาะเกราะ 25%" } },
+  { charId: "igris", name: "อิกริส", rarity: "SSR", role: "นักรบ", theme: "igris", stats: { hp: 255, atk: 64, def: 35, spd: 21 }, passive: { name: "Knight's Honor", desc: "ตีเป้า HP < 50% แรงขึ้น 35%" } },
+  { charId: "beru", name: "เบลลอน", rarity: "SSR", role: "นักฆ่า", theme: "beru", stats: { hp: 245, atk: 68, def: 31, spd: 25 }, passive: { name: "Predator", desc: "ดูดเลือด 20% ทุกโจมตี" } },
+  { charId: "tank_bear", name: "แทงค์", rarity: "SSR", role: "แทงก์", theme: "bear", stats: { hp: 315, atk: 46, def: 50, spd: 14 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจ 20%" } },
+  { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 240, atk: 54, def: 33, spd: 22 }, passive: { name: "Saint's Grace", desc: "ฮีลเพื่อนแล้วฮีลตัวเอง 25%" } },
   // UR
-  { charId: "sung_jinwoo", name: "ซอง จินอู", rarity: "UR", role: "นักฆ่า", stats: { hp: 360, atk: 88, def: 52, spd: 28 }, passive: { name: "Monarch's Domain", desc: "เพิ่ม ATK 15% ให้ทั้งทีม และดูดเลือด 15%" } },
-  { charId: "antares", name: "อันทเรส", rarity: "UR", role: "จอมเวท", stats: { hp: 380, atk: 95, def: 48, spd: 23 }, passive: { name: "Dragon's Fear", desc: "ลด DEF ของศัตรูทั้งหมดลง 20% ตั้งแต่เริ่มสู้" } },
-  { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", stats: { hp: 340, atk: 76, def: 48, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฟื้นฟู HP ทั้งทีมอัตโนมัติ 25 หน่วยทุกเทิร์น" } }
+  { charId: "sung_jinwoo", name: "ซอง จินอู", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 370, atk: 92, def: 54, spd: 28 }, passive: { name: "Monarch's Domain", desc: "ATK ทีม +15% และดูดเลือด 15%" } },
+  { charId: "antares", name: "อันทเรส", rarity: "UR", role: "จอมเวท", theme: "dragon", stats: { hp: 390, atk: 98, def: 50, spd: 23 }, passive: { name: "Dragon's Fear", desc: "ลด DEF ศัตรู 20% ตั้งแต่ต้น" } },
+  { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 350, atk: 80, def: 50, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฮีลทั้งทีม 25 HP ทุกเทิร์น" } }
 ];
+
+// ==========================================
+// ระบบเกตแบบ Solo Leveling (แทนหอ 100 ชั้น)
+// ==========================================
+const GATE_TIERS = [
+  { rank: "E", title: "E-Rank Gate", subtitle: "เกตระดับต่ำ · ถ้ำกอบลินและอสูรป่า", danger: "ปกติ", mult: 1.00, goldBase: 110, expBase: 25, gemBase: 2 },
+  { rank: "D", title: "D-Rank Gate", subtitle: "เกตระดับกลางต่ำ · สุสานโบราณ", danger: "เฝ้าระวัง", mult: 1.35, goldBase: 170, expBase: 40, gemBase: 3 },
+  { rank: "C", title: "C-Rank Gate", subtitle: "เกตระดับกลาง · รังอสูรเงา", danger: "อันตราย", mult: 1.80, goldBase: 250, expBase: 60, gemBase: 4 },
+  { rank: "B", title: "B-Rank Gate", subtitle: "เกตระดับสูง · ป้อมอัศวินมืด", danger: "รุนแรง", mult: 2.40, goldBase: 360, expBase: 90, gemBase: 6 },
+  { rank: "A", title: "A-Rank Gate", subtitle: "เกตระดับวิกฤต · หุบเหวมังกรเพลิง", danger: "วิกฤต", mult: 3.20, goldBase: 520, expBase: 130, gemBase: 8 },
+  { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "หายนะ (RED GATE)", mult: 4.30, goldBase: 800, expBase: 200, gemBase: 12 }
+];
+
+function getGateInfo(gateIndex) {
+  const idx = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(gateIndex) || 0));
+  return { ...GATE_TIERS[idx], gateIndex: idx };
+}
 
 function createHunterInstance(template, customId = null) {
   const pool = CLASS_SKILLS[template.role] || CLASS_SKILLS["นักรบ"];
@@ -107,6 +124,7 @@ function createHunterInstance(template, customId = null) {
     name: template.name,
     rarity: template.rarity,
     role: template.role,
+    theme: template.theme || "hunter_e",
     level: 1,
     power,
     stats: { ...template.stats },
@@ -115,16 +133,51 @@ function createHunterInstance(template, customId = null) {
   };
 }
 
-const defaultSave = () => ({
-  level: 1, exp: 0, gold: 500, gems: 50, rank: "E",
-  hunters: [createHunterInstance(CHARACTER_POOL[0], "hunter_001")],
-  inventory: [], floor: 1, shadows: [], pity: 0
-});
+function normalizeSave(raw) {
+  const base = defaultSave();
+  const s = { ...base, ...(raw || {}) };
+  if (!Array.isArray(s.hunters) || s.hunters.length === 0) s.hunters = base.hunters;
+  s.hunters = s.hunters.map((h, i) => {
+    const tpl = CHARACTER_POOL.find(c => c.charId === h.charId || c.name === h.name) || CHARACTER_POOL[0];
+    return {
+      ...tpl,
+      ...h,
+      id: h.id || ("h_" + i),
+      theme: h.theme || tpl.theme || "hunter_e",
+      stats: { ...tpl.stats, ...(h.stats || {}) },
+      passive: { ...tpl.passive, ...(h.passive || {}) },
+      skills: Array.isArray(h.skills) && h.skills.length ? h.skills : createHunterInstance(tpl).skills
+    };
+  });
+  const validIds = new Set(s.hunters.map(h => h.id));
+  if (!Array.isArray(s.team)) s.team = [];
+  s.team = s.team.filter(id => validIds.has(id)).slice(0, 4);
+  if (s.team.length === 0) s.team = s.hunters.slice(0, 4).map(h => h.id);
+  if (typeof s.gateIndex !== "number") {
+    s.gateIndex = Math.max(0, Math.min(GATE_TIERS.length - 1, Math.floor(((Number(s.floor) || 1) - 1) / 3)));
+  }
+  return s;
+}
+
+const defaultSave = () => {
+  const starter = createHunterInstance(CHARACTER_POOL[0], "hunter_001");
+  return {
+    level: 1, exp: 0, gold: 500, gems: 60, rank: "E",
+    hunters: [starter],
+    team: [starter.id],
+    inventory: [], gateIndex: 0, floor: 1, shadows: [], pity: 0
+  };
+};
 
 const sessionMiddleware = session({
   store: new SQLiteStore({ db: "sessions.sqlite", dir: __dirname }),
   secret: SESSION_SECRET, resave: false, saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 7*24*60*60*1000 }
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.RENDER === "true" || process.env.NODE_ENV === "production",
+    maxAge: 7*24*60*60*1000
+  }
 });
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({limit:"32kb"}));
@@ -139,7 +192,7 @@ io.on("connection", socket => {
   if (!user) return socket.disconnect(true);
   online.set(socket.id, {username:user.username, userId:user.id});
   io.emit("online", [...new Map([...online.values()].map(x=>[x.userId,x.username])).values()]);
-  socket.emit("system", {text:`ยินดีต้อนรับ ${user.username} เข้าสู่ห้องนักล่า`});
+  socket.emit("system", {text:`ยินดีต้อนรับ ${user.username} เข้าสู่สมาคมฮันเตอร์`});
   socket.on("chat", msg => {
     if (typeof msg !== "string") return;
     const clean = msg.trim().slice(0,180);
@@ -184,34 +237,67 @@ app.post("/api/logout", (req,res) => req.session.destroy(()=>res.json({ok:true})
 app.get("/api/me", (req,res) => res.json({user:req.session.user || null}));
 app.get("/api/save", requireAuth, (req,res) => {
   const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(req.session.user.id);
-  res.json({save:row ? JSON.parse(row.data) : defaultSave()});
+  const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  res.json({save: s, gates: GATE_TIERS});
+});
+
+// จัดทีมเอง (เลือกสูงสุด 4 ตัว)
+app.post("/api/team", requireAuth, (req,res) => {
+  const id = req.session.user.id;
+  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
+  const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  const ids = Array.isArray(req.body.teamIds) ? req.body.teamIds.map(String) : [];
+  const validIds = new Set(s.hunters.map(h => h.id));
+  const nextTeam = [...new Set(ids)].filter(x => validIds.has(x)).slice(0, 4);
+  if (nextTeam.length === 0) return res.status(400).json({error:"ต้องเลือกฮันเตอร์ลงทีมอย่างน้อย 1 ตัว"});
+  s.team = nextTeam;
+  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s), id);
+  res.json({save: s});
+});
+
+// เลือกเกตที่ต้องการบุก
+app.post("/api/gate/select", requireAuth, (req,res) => {
+  const id = req.session.user.id;
+  const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
+  const s = normalizeSave(row ? JSON.parse(row.data) : null);
+  const idx = Number(req.body.gateIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= GATE_TIERS.length) return res.status(400).json({error:"แรงก์เกตไม่ถูกต้อง"});
+  s.gateIndex = idx;
+  s.floor = idx + 1;
+  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s), id);
+  res.json({save: s, gate: getGateInfo(idx)});
 });
 
 app.post("/api/summon", requireAuth, (req,res) => {
  const id=req.session.user.id;
  const row=db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
- const s=JSON.parse(row.data);
+ const s=normalizeSave(row ? JSON.parse(row.data) : null);
  if(s.gems<10) return res.status(400).json({error:"เพชรไม่เพียงพอ ต้องใช้ 10 เพชร"});
  s.gems-=10; s.pity=(s.pity||0)+1;
  const r=Math.random();
- let rarity = s.pity>=40 ? "UR" : r<0.02 ? "UR" : r<0.10 ? "SSR" : r<0.35 ? "SR" : "R";
+ let rarity = s.pity>=35 ? "UR" : r<0.04 ? "UR" : r<0.16 ? "SSR" : r<0.42 ? "SR" : "R";
  let pool=CHARACTER_POOL.filter(x=>x.rarity===rarity);
  const template=pool[Math.floor(Math.random()*pool.length)];
  const hero=createHunterInstance(template);
  s.hunters.push(hero);
+ if (s.team.length < 4) s.team.push(hero.id);
  if(rarity==="UR" || rarity==="SSR") s.pity=0;
  db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s),id);
  res.json({hero,save:s});
 });
 
 // ==========================================
-// 3. ระบบจำลองการต่อสู้ในดันเจี้ยน (คำนวณสกิล / ดาเมจ / ฮีล / พาสซีพ)
+// จำลองการต่อสู้ในเกต (ใช้ทีมที่ผู้เล่นจัดเอง + มอนสเตอร์ประจำเกต)
 // ==========================================
-function simulateDungeonBattle(userHunters, floor) {
-  // เลือกตัวละครลงทีมสูงสุด 4 ตัว
-  const team = userHunters.slice(0, 4).map((h, idx) => {
+function simulateGateBattle(s, gateInfo) {
+  const orderedHunters = [
+    ...s.team.map(tid => s.hunters.find(h => h.id === tid)).filter(Boolean),
+    ...s.hunters.filter(h => !s.team.includes(h.id))
+  ].slice(0, 4);
+
+  const team = orderedHunters.map((h, idx) => {
     const base = h.stats || { hp: 120, atk: 24, def: 12, spd: 12 };
-    const lvScale = 1 + ((h.level || 1) - 1) * 0.1;
+    const lvScale = 1 + ((h.level || 1) - 1) * 0.12;
     const maxHp = Math.round(base.hp * lvScale);
     return {
       instanceId: "ally_" + idx,
@@ -220,32 +306,32 @@ function simulateDungeonBattle(userHunters, floor) {
       name: h.name,
       rarity: h.rarity,
       role: h.role,
+      theme: h.theme || "hunter_e",
       maxHp,
       currentHp: maxHp,
       shield: h.charId === "kim_sangshik" ? 30 : 0,
       atk: Math.round(base.atk * lvScale),
       def: Math.round(base.def * lvScale),
       spd: base.spd,
-      passive: h.passive || { name: "Basic", desc: "" },
       skills: h.skills && h.skills.length ? h.skills : CLASS_SKILLS["นักรบ"].slice(0, 2),
       passiveUsed: false
     };
   });
 
-  // สร้างมอนสเตอร์ในชั้นดันเจี้ยน (1-2 ตัว + บอสประจำชั้น)
-  const scale = 1 + (floor - 1) * 0.22;
+  const scale = gateInfo.mult;
   const enemies = [
     {
       instanceId: "enemy_0",
       side: "enemy",
       charId: "gate_mob",
-      name: `อสูรเฝ้าเกต ชั้น ${floor}`,
-      rarity: "R",
+      name: `อสูรในเกต [${gateInfo.rank}]`,
+      rarity: gateInfo.rank === "S" ? "SR" : "R",
       role: "นักรบ",
-      maxHp: Math.round(130 * scale),
-      currentHp: Math.round(130 * scale),
+      theme: gateInfo.rank === "S" ? "shadow" : "goblin",
+      maxHp: Math.round(125 * scale),
+      currentHp: Math.round(125 * scale),
       shield: 0,
-      atk: Math.round(22 * scale),
+      atk: Math.round(20 * scale),
       def: Math.round(10 * scale),
       spd: 11,
       skills: [CLASS_SKILLS["นักรบ"][0]]
@@ -254,20 +340,20 @@ function simulateDungeonBattle(userHunters, floor) {
       instanceId: "enemy_1",
       side: "enemy",
       charId: "gate_boss",
-      name: floor % 5 === 0 ? `บอสเรดแรงก์สูง ชั้น ${floor}` : `อัศวินผู้พิทักษ์ ชั้น ${floor}`,
-      rarity: floor % 5 === 0 ? "SSR" : "SR",
-      role: "นักรบ",
-      maxHp: Math.round(210 * scale),
-      currentHp: Math.round(210 * scale),
+      name: `บอสผู้เฝ้าเกต ${gateInfo.rank}`,
+      rarity: gateInfo.rank === "S" || gateInfo.rank === "A" ? "UR" : "SSR",
+      role: "จอมเวท",
+      theme: gateInfo.rank === "S" ? "dragon" : "brute",
+      maxHp: Math.round(195 * scale),
+      currentHp: Math.round(195 * scale),
       shield: 0,
-      atk: Math.round(30 * scale),
-      def: Math.round(15 * scale),
+      atk: Math.round(27 * scale),
+      def: Math.round(14 * scale),
       spd: 14,
       skills: [CLASS_SKILLS["นักรบ"][1], CLASS_SKILLS["จอมเวท"][0]]
     }
   ];
 
-  // พาสซีพเริ่มเกม: ซอง จินอู (+15% ATK ทีม), อันทเรส (-20% DEF ศัตรู)
   if (team.some(a => a.charId === "sung_jinwoo")) {
     team.forEach(a => a.atk = Math.round(a.atk * 1.15));
   }
@@ -280,7 +366,6 @@ function simulateDungeonBattle(userHunters, floor) {
 
   while (turn < 15 && team.some(a => a.currentHp > 0) && enemies.some(e => e.currentHp > 0)) {
     turn++;
-    // พาสซีพ มิน บยองกู UR: ฮีลทั้งทีม 25 หน่วยทุกเทิร์น
     team.forEach(a => {
       if (a.currentHp > 0 && a.charId === "min_byunggu_ur") {
         team.filter(x => x.currentHp > 0).forEach(ally => {
@@ -289,12 +374,12 @@ function simulateDungeonBattle(userHunters, floor) {
             type: "heal",
             attackerId: a.instanceId,
             targetId: ally.instanceId,
-            skillName: "Sanctuary of Light (Passive)",
+            skillName: "Sanctuary of Light",
             amount: 25,
             targetHp: ally.currentHp,
             targetMaxHp: ally.maxHp,
             targetShield: ally.shield,
-            log: `[พาสซีพ] ${a.name} ฟื้นฟู ${ally.name} +25 HP (เหลือ ${ally.currentHp}/${ally.maxHp})`
+            log: `[พาสซีพ] ${a.name} ฟื้นฟู ${ally.name} +25 HP (${ally.currentHp}/${ally.maxHp})`
           });
         });
       }
@@ -310,7 +395,6 @@ function simulateDungeonBattle(userHunters, floor) {
 
       const skill = actor.skills[Math.floor(Math.random() * actor.skills.length)];
 
-      // --- สกิลฮีล / มอบโล่ ---
       if (skill.type.startsWith("heal") || skill.type === "shield_all" || skill.type === "shield") {
         let healTargets = [];
         if (skill.type === "heal_all" || skill.type === "shield_all") healTargets = allies;
@@ -333,7 +417,7 @@ function simulateDungeonBattle(userHunters, floor) {
               targetHp: t.currentHp,
               targetMaxHp: t.maxHp,
               targetShield: t.shield,
-              log: `${actor.name} ใช้ ${skill.name} เพิ่มเกราะให้ ${t.name} +${shieldAdd} (HP: ${t.currentHp}/${t.maxHp})`
+              log: `${actor.name} ใช้ ${skill.name} สร้างโล่ให้ ${t.name} +${shieldAdd}`
             });
           } else {
             let healMult = skill.mult;
@@ -351,10 +435,9 @@ function simulateDungeonBattle(userHunters, floor) {
               targetHp: t.currentHp,
               targetMaxHp: t.maxHp,
               targetShield: t.shield,
-              log: `${actor.name} ใช้ ${skill.name} ฮีล ${t.name} +${healAmt} HP (เหลือ ${t.currentHp}/${t.maxHp})`
+              log: `${actor.name} ใช้ ${skill.name} ฮีล ${t.name} +${healAmt} HP (${t.currentHp}/${t.maxHp})`
             });
 
-            // พาสซีพ มิน บยองกู: ฮีลตัวเอง 25%
             if (actor.charId === "min_byunggu" && actor.instanceId !== t.instanceId) {
               const selfHeal = Math.round(healAmt * 0.25);
               actor.currentHp = Math.min(actor.maxHp, actor.currentHp + selfHeal);
@@ -362,12 +445,12 @@ function simulateDungeonBattle(userHunters, floor) {
                 type: "heal",
                 attackerId: actor.instanceId,
                 targetId: actor.instanceId,
-                skillName: "Saint's Grace (Passive)",
+                skillName: "Saint's Grace",
                 amount: selfHeal,
                 targetHp: actor.currentHp,
                 targetMaxHp: actor.maxHp,
                 targetShield: actor.shield,
-                log: `[พาสซีพ] ${actor.name} ฟื้นฟูตนเอง +${selfHeal} HP (เหลือ ${actor.currentHp}/${actor.maxHp})`
+                log: `[พาสซีพ] ${actor.name} ฮีลตัวเอง +${selfHeal} HP (${actor.currentHp}/${actor.maxHp})`
               });
             }
           }
@@ -375,7 +458,6 @@ function simulateDungeonBattle(userHunters, floor) {
         continue;
       }
 
-      // --- สกิลโจมตี ---
       const hitTargets = skill.type === "aoe" ? foes : [foes[Math.floor(Math.random() * foes.length)]];
       hitTargets.forEach(target => {
         if (target.currentHp <= 0) return;
@@ -428,10 +510,9 @@ function simulateDungeonBattle(userHunters, floor) {
           targetHp: target.currentHp,
           targetMaxHp: target.maxHp,
           targetShield: target.shield,
-          log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${isCrit ? " (CRIT!)" : ""} (เหลือ ${target.currentHp}/${target.maxHp})`
+          log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${isCrit ? " (CRIT!)" : ""} (${target.currentHp}/${target.maxHp})`
         });
 
-        // ดูดเลือด (Lifesteal / Beru / Sung Jinwoo)
         if (skill.type === "lifesteal" || actor.charId === "beru" || actor.charId === "sung_jinwoo") {
           const drainRate = skill.type === "lifesteal" ? 0.30 : actor.charId === "beru" ? 0.20 : 0.15;
           const drainAmt = Math.max(1, Math.round(finalDmg * drainRate));
@@ -440,16 +521,15 @@ function simulateDungeonBattle(userHunters, floor) {
             type: "heal",
             attackerId: actor.instanceId,
             targetId: actor.instanceId,
-            skillName: "ดูดกลืนพลัง",
+            skillName: "ดูดเลือด",
             amount: drainAmt,
             targetHp: actor.currentHp,
             targetMaxHp: actor.maxHp,
             targetShield: actor.shield,
-            log: `${actor.name} ดูดเลือด +${drainAmt} HP (เหลือ ${actor.currentHp}/${actor.maxHp})`
+            log: `${actor.name} ดูดเลือด +${drainAmt} HP (${actor.currentHp}/${actor.maxHp})`
           });
         }
 
-        // สะท้อนดาเมจ (แทงค์)
         if (target.charId === "tank_bear" && finalDmg > 0) {
           const refDmg = Math.max(1, Math.round(finalDmg * 0.20));
           actor.currentHp = Math.max(0, actor.currentHp - refDmg);
@@ -457,13 +537,13 @@ function simulateDungeonBattle(userHunters, floor) {
             type: "damage",
             attackerId: target.instanceId,
             targetId: actor.instanceId,
-            skillName: "Unbreakable Hide (สะท้อน)",
+            skillName: "Unbreakable Hide",
             amount: refDmg,
             isCrit: false,
             targetHp: actor.currentHp,
             targetMaxHp: actor.maxHp,
             targetShield: actor.shield,
-            log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg} (เหลือ ${actor.currentHp}/${actor.maxHp})`
+            log: `[พาสซีพ] ${target.name} สะท้อนดาเมจใส่ ${actor.name} -${refDmg}`
           });
         }
       });
@@ -471,10 +551,15 @@ function simulateDungeonBattle(userHunters, floor) {
   }
 
   const win = enemies.every(e => e.currentHp <= 0);
+  const mapUnit = u => ({
+    instanceId: u.instanceId, name: u.name, rarity: u.rarity, role: u.role,
+    theme: u.theme, maxHp: u.maxHp, shield: u.shield
+  });
   return {
     win,
-    initialAllies: team.map(a => ({ instanceId: a.instanceId, name: a.name, rarity: a.rarity, role: a.role, maxHp: a.maxHp, shield: a.shield })),
-    initialEnemies: enemies.map(e => ({ instanceId: e.instanceId, name: e.name, rarity: e.rarity, role: e.role, maxHp: e.maxHp, shield: e.shield })),
+    gate: gateInfo,
+    initialAllies: team.map(mapUnit),
+    initialEnemies: enemies.map(mapUnit),
     events
   };
 }
@@ -482,14 +567,14 @@ function simulateDungeonBattle(userHunters, floor) {
 app.post("/api/dungeon/clear", requireAuth, (req,res) => {
  const id=req.session.user.id;
  const row=db.prepare("SELECT data FROM saves WHERE user_id=?").get(id);
- const s=JSON.parse(row.data);
- const floor=Math.max(1,Math.min(100,Number(s.floor)||1));
+ const s=normalizeSave(row ? JSON.parse(row.data) : null);
+ const gateInfo = getGateInfo(s.gateIndex);
 
- const battle = simulateDungeonBattle(s.hunters, floor);
+ const battle = simulateGateBattle(s, gateInfo);
  let reward = { gold: 0, exp: 0, gems: 0 };
 
  if (battle.win) {
-   reward = { gold: 100 + floor * 25, exp: 20 + floor * 8, gems: floor % 5 === 0 ? 5 : 2 };
+   reward = { gold: gateInfo.goldBase, exp: gateInfo.expBase, gems: gateInfo.gemBase };
    s.gold += reward.gold;
    s.gems += reward.gems;
    s.exp += reward.exp;
@@ -499,7 +584,8 @@ app.post("/api/dungeon/clear", requireAuth, (req,res) => {
      s.hunters.forEach(h => { h.level = (h.level || 1) + 1; });
      s.rank = s.level >= 30 ? "S" : s.level >= 20 ? "A" : s.level >= 12 ? "B" : s.level >= 6 ? "C" : s.level >= 3 ? "D" : "E";
    }
-   s.floor = Math.min(100, floor + 1);
+   if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
+   s.floor = s.gateIndex + 1;
    db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(JSON.stringify(s), id);
  }
 
