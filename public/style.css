@@ -45,13 +45,13 @@ button, input {
   pointer-events: none;
   transition: .2s ease;
   box-shadow: 0 10px 25px rgba(0,0,0,.6);
+  max-width: min(92vw, 420px);
 }
 .toast.show {
   opacity: 1;
   transform: translateY(0);
 }
 
-/* Auth Screen */
 .auth-shell {
   min-height: 100vh;
   display: grid;
@@ -163,7 +163,6 @@ button, input {
   min-height: 16px;
 }
 
-/* Buttons */
 .btn {
   border: 1px solid var(--line-bright);
   background: var(--panel-2);
@@ -199,7 +198,6 @@ button, input {
   color: var(--muted);
 }
 
-/* Top HUD */
 .hud-bar {
   position: sticky;
   top: 0;
@@ -242,6 +240,7 @@ button, input {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
 }
 .res-pill {
   background: var(--bg);
@@ -252,13 +251,13 @@ button, input {
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 .res-pill span { color: var(--muted); font-size: 10px; font-weight: 700; }
 .res-pill.gold strong { color: var(--gold); }
 .res-pill.gem strong { color: var(--cyan); }
 .res-pill.dead strong { color: #fb7185; }
 
-/* Main Board Layout */
 .main-grid {
   max-width: 1280px;
   margin: 0 auto;
@@ -317,7 +316,6 @@ button, input {
 }
 .mini-stat b { color: var(--text); }
 
-/* Active 4-Slot Squad */
 .squad-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -345,7 +343,6 @@ button, input {
 .squad-slot b { font-size: 12px; margin-top: 4px; }
 .squad-slot small { font-size: 10px; color: var(--muted); }
 
-/* Roster Cards */
 .roster-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -416,7 +413,6 @@ button, input {
   margin-top: 2px;
 }
 
-/* Summon Banner */
 .summon-banner {
   background: var(--bg);
   border: 1px solid var(--line);
@@ -429,7 +425,6 @@ button, input {
   align-items: center;
 }
 
-/* Gate Cards */
 .gate-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -472,7 +467,6 @@ button, input {
   color: var(--emerald);
 }
 
-/* Missions */
 .mission-panel {
   display: flex;
   flex-direction: column;
@@ -498,7 +492,6 @@ button, input {
   transition: width .25s ease;
 }
 
-/* Guild Chat */
 .chat-head {
   display: flex;
   justify-content: space-between;
