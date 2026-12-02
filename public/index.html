@@ -20,6 +20,7 @@
       </div>
 
       <div class="hud-resources">
+        <div class="res-pill"><span>TEAM PWR</span><strong id="hudTeamPower">0</strong></div>
         <div class="res-pill"><span>LV</span><strong id="level">1</strong> <small>(<span id="rank">E</span>)</small></div>
         <div class="res-pill"><span>EXP</span><strong id="exp">0/100</strong></div>
         <div class="res-pill gold"><span>GOLD</span><strong id="gold">0</strong></div>
@@ -44,11 +45,10 @@
           <div class="panel-head">
             <div>
               <h2>ACTIVE SQUAD (สูงสุด 4)</h2>
-              <p>คลิกฮันเตอร์เพื่อจัดทีม · ฮันเตอร์ที่ตายในเกตหรือดันเจี้ยนรายวันจะ <b>ตายถาวร</b></p>
+              <p>พลังทีมรวม: <b id="teamPower">0</b> · หัวหน้า: <b id="mainHunterName">-</b> (PWR <b id="mainPower">0</b>)</p>
             </div>
             <div class="head-actions">
               <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
-              <span class="mini-stat">หัวหน้า: <b id="mainHunterName">-</b> (PWR <b id="mainPower">0</b>)</span>
               <span class="mini-stat">ทีม: <b id="teamCount">0/4</b></span>
               <button type="button" id="saveTeamBtn" class="btn btn-cyan">บันทึกทีม</button>
             </div>
@@ -60,7 +60,7 @@
           <div class="panel-head">
             <div>
               <h2>ROSTER & LEVEL UP</h2>
-              <p>ค้นหาฮันเตอร์ อัพเลเวล หรือเลือกตัวละครเป้าหมายเพื่อสวมใส่อุปกรณ์</p>
+              <p>แสดงพลังต่อสู้และสเตตัสของฮันเตอร์แต่ละตัว · กดอัพเลเวลหรือเลือกสวมใส่อุปกรณ์</p>
             </div>
             <div class="search-bar">
               <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
@@ -116,7 +116,7 @@
           <div class="panel-head">
             <div>
               <h2>GATE RAID — <span id="homeFloor">E-Rank Gate #1</span></h2>
-              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · 10 ระดับความแข็งแกร่ง (Permadeath)</p>
+              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">140</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
