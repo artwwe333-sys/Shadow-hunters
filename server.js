@@ -124,11 +124,105 @@ const GATE_TIERS = [
   { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · PERMADEATH", recPower: 340, mult: 1.55, goldBase: 220, expBase: 52, gemBase: 5 },
   { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HIGH RISK", recPower: 500, mult: 1.9, goldBase: 290, expBase: 68, gemBase: 6 },
   { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · HIGH RISK", recPower: 720, mult: 2.35, goldBase: 380, expBase: 88, gemBase: 8 },
-  { rank: "B", title: "B-Rank Gate #6", subtitle: "ป้อมอัศวินมืด", danger: "TIER 6 · BRUTAL", recPower: 1020, mult: 2.9, goldBase: 500, expBase: 115, gemBase: 10 },
-  { rank: "B+", title: "B-Rank Gate #7", subtitle: "วิหารต้องสาป", danger: "TIER 7 · BRUTAL", recPower: 1420, mult: 3.55, goldBase: 660, expBase: 150, gemBase: 13 },
-  { rank: "A", title: "A-Rank Gate #8", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 8 · LETHAL", recPower: 1950, mult: 4.3, goldBase: 880, expBase: 195, gemBase: 17 },
-  { rank: "S", title: "S-Rank / Red Gate #9", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 9 · RED GATE", recPower: 2650, mult: 5.2, goldBase: 1180, expBase: 255, gemBase: 22 },
-  { rank: "SSS", title: "SSS-Rank Monarch Gate #10", subtitle: "มิติราชันมังกร", danger: "TIER 10 · APOCALYPSE", recPower: 3600, mult: 6.4, goldBase: 1600, expBase: 340, gemBase: 30 }
+  { rank: "C+", title: "C-Rank Gate #6", subtitle: "หุบเขาหินผาอสูร", danger: "TIER 6 · HIGH RISK", recPower: 920, mult: 2.68, goldBase: 445, expBase: 102, gemBase: 9 },
+  { rank: "B", title: "B-Rank Gate #7", subtitle: "ป้อมอัศวินมืด", danger: "TIER 7 · BRUTAL", recPower: 1150, mult: 3.05, goldBase: 530, expBase: 122, gemBase: 11 },
+  { rank: "B+", title: "B-Rank Gate #8", subtitle: "วิหารต้องสาป", danger: "TIER 8 · BRUTAL", recPower: 1450, mult: 3.55, goldBase: 660, expBase: 150, gemBase: 13 },
+  { rank: "A", title: "A-Rank Gate #9", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 9 · LETHAL", recPower: 1850, mult: 4.15, goldBase: 820, expBase: 182, gemBase: 16 },
+  { rank: "A+", title: "A-Rank Gate #10", subtitle: "ปราสาทเงาโลหิต", danger: "TIER 10 · LETHAL", recPower: 2250, mult: 4.7, goldBase: 990, expBase: 215, gemBase: 19 },
+  { rank: "S", title: "S-Rank / Red Gate #11", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 11 · RED GATE", recPower: 2700, mult: 5.3, goldBase: 1200, expBase: 260, gemBase: 23 },
+  { rank: "S+", title: "S-Rank Gate #12", subtitle: "เขตแดนมิติแตก", danger: "TIER 12 · RED GATE", recPower: 3200, mult: 5.95, goldBase: 1450, expBase: 305, gemBase: 27 },
+  { rank: "SS", title: "SS-Rank Gate #13", subtitle: "หอคอยราชันอสูร", danger: "TIER 13 · APOCALYPSE", recPower: 3750, mult: 6.65, goldBase: 1750, expBase: 360, gemBase: 32 },
+  { rank: "SSS", title: "SSS-Rank Monarch Gate #14", subtitle: "มิติราชันมังกร", danger: "TIER 14 · APOCALYPSE", recPower: 4400, mult: 7.5, goldBase: 2100, expBase: 430, gemBase: 38 }
+];
+
+const STORY_CHAPTERS = [
+  {
+    id: "story_1",
+    chapter: "บทที่ 1",
+    title: "วิหารคู่ขนานคาร์เทนอน (Cartenon Temple)",
+    subtitle: "เผชิญหน้ารูปปั้นเทพเจ้าแห่งการลงทัณฑ์และกฏแห่งวิหาร",
+    danger: "STORY · PERMADEATH",
+    recPower: 180,
+    mult: 1.2,
+    goldBase: 180,
+    expBase: 45,
+    gemBase: 6,
+    enemyLabel: "ผู้พิทักษ์วิหารคาร์เทนอน"
+  },
+  {
+    id: "story_2",
+    chapter: "บทที่ 2",
+    title: "การตื่นรู้ของระบบ & โจ๊บเควสต์",
+    subtitle: "ฝ่าดงอสูรเอาชีวิตรอดเพื่อปลดล็อกพลังเงา",
+    danger: "STORY · PERMADEATH",
+    recPower: 420,
+    mult: 1.75,
+    goldBase: 290,
+    expBase: 72,
+    gemBase: 9,
+    enemyLabel: "อสูรเควสต์เปลี่ยนคลาส"
+  },
+  {
+    id: "story_3",
+    chapter: "บทที่ 3",
+    title: "บัลลังก์แห่งคำสาป & อิกริสโลหิต",
+    subtitle: "ดวลกับอัศวินผู้พิทักษ์บัลลังก์ในปราสาทเงา",
+    danger: "STORY · PERMADEATH",
+    recPower: 850,
+    mult: 2.55,
+    goldBase: 450,
+    expBase: 110,
+    gemBase: 13,
+    enemyLabel: "อัศวินปราสาทเงา"
+  },
+  {
+    id: "story_4",
+    chapter: "บทที่ 4",
+    title: "ปราสาทอสูรชั้นที่ 100 · ราชันปีศาจบารัน",
+    subtitle: "ศึกชิงวิญญาณอสูรบนยอดหอคอยปราสาทอสูร",
+    danger: "STORY · HIGH RISK",
+    recPower: 1550,
+    mult: 3.65,
+    goldBase: 720,
+    expBase: 165,
+    gemBase: 18,
+    enemyLabel: "สมุนราชันปีศาจบารัน"
+  },
+  {
+    id: "story_5",
+    chapter: "บทที่ 5",
+    title: "ยุทธการเกาะเจจู · ราชามดเบลลอน",
+    subtitle: "รวมพลฮันเตอร์แรงก์ S ปะทะราชามดแห่งเกาะเจจู",
+    danger: "STORY · BRUTAL",
+    recPower: 2550,
+    mult: 5.0,
+    goldBase: 1150,
+    expBase: 245,
+    gemBase: 25,
+    enemyLabel: "มดยักษ์เกาะเจจู"
+  },
+  {
+    id: "story_6",
+    chapter: "บทที่ 6",
+    title: "สงครามราชัน · ราชันมังกรอันทเรส",
+    subtitle: "บทสรุปสงครามระหว่างราชันแห่งความตายและราชันมังกร",
+    danger: "STORY · FINAL BOSS",
+    recPower: 3900,
+    mult: 6.8,
+    goldBase: 1850,
+    expBase: 380,
+    gemBase: 36,
+    enemyLabel: "กองทัพราชันมังกร"
+  }
+];
+
+const MISSION_TEMPLATES = [
+  { id: "m_gate_1", title: "บุกเกตให้สำเร็จ 1 ครั้ง", desc: "เคลียร์เกตใดก็ได้ 1 ครั้ง", statKey: "gatesCleared", target: 1, rewardGold: 180, rewardGems: 10 },
+  { id: "m_gate_5", title: "พิชิตเกตต่อเนื่อง 5 ครั้ง", desc: "เคลียร์เกตสะสมให้ครบ 5 ครั้ง", statKey: "gatesCleared", target: 5, rewardGold: 550, rewardGems: 30 },
+  { id: "m_story_2", title: "เดินเรื่อง Solo Leveling 2 บท", desc: "เคลียร์ด่านสตอรี่ให้ครบ 2 บท", statKey: "storyCleared", target: 2, rewardGold: 420, rewardGems: 20 },
+  { id: "m_summon_3", title: "อัญเชิญฮันเตอร์ 3 ครั้ง", desc: "ใช้แท่นอัญเชิญฮันเตอร์ให้ครบ 3 ครั้ง", statKey: "summonsDone", target: 3, rewardGold: 250, rewardGems: 15 },
+  { id: "m_arena_2", title: "คว้าชัยใน Arena PvP 2 ครั้ง", desc: "ชนะการประลอง Arena ให้ครบ 2 ครั้ง", statKey: "arenaWins", target: 2, rewardGold: 320, rewardGems: 15 },
+  { id: "m_lvup_2", title: "ฝึกฝนฮันเตอร์ 2 ครั้ง", desc: "อัพเลเวลฮันเตอร์สะสมให้ครบ 2 ครั้ง", statKey: "levelUpsDone", target: 2, rewardGold: 220, rewardGems: 10 }
 ];
 
 const SHOP_ITEMS = [
@@ -204,6 +298,11 @@ function getGateInfo(gateIndex) {
   return { ...GATE_TIERS[idx], gateIndex: idx };
 }
 
+function getStoryInfo(storyIndex) {
+  const idx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(storyIndex) || 0));
+  return { ...STORY_CHAPTERS[idx], storyIndex: idx };
+}
+
 function createHunterInstance(template, customId = null) {
   const pool = CLASS_SKILLS[template.role] || CLASS_SKILLS["นักรบ"];
   const skills = [...pool].sort(() => 0.5 - Math.random()).slice(0, 2);
@@ -239,9 +338,15 @@ function defaultSave() {
     team: [starter.id],
     inventory: [starterWeapon],
     gateIndex: 0,
+    storyIndex: 0,
     deadCount: 0,
     pity: 0,
     arenaWins: 0,
+    gatesCleared: 0,
+    storyCleared: 0,
+    summonsDone: 0,
+    levelUpsDone: 0,
+    claimedMissions: [],
     dailyDungeonDate: todayKey(),
     dailyDungeonRunsLeft: 3,
     loginClaimDate: null,
@@ -254,6 +359,7 @@ function normalizeSave(raw) {
   const s = { ...base, ...(raw || {}) };
   if (!Array.isArray(s.inventory)) s.inventory = [];
   if (!Array.isArray(s.hunters)) s.hunters = [];
+  if (!Array.isArray(s.claimedMissions)) s.claimedMissions = [];
 
   s.hunters = s.hunters.map((h, i) => {
     const tpl =
@@ -288,12 +394,14 @@ function normalizeSave(raw) {
     s.team = s.hunters.slice(0, 4).map((h) => h.id);
   }
 
-  s.gateIndex = Math.max(
-    0,
-    Math.min(GATE_TIERS.length - 1, Number(s.gateIndex) || 0)
-  );
+  s.gateIndex = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(s.gateIndex) || 0));
+  s.storyIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(s.storyIndex) || 0));
   s.deadCount = Number(s.deadCount) || 0;
   s.arenaWins = Number(s.arenaWins) || 0;
+  s.gatesCleared = Number(s.gatesCleared) || 0;
+  s.storyCleared = Number(s.storyCleared) || 0;
+  s.summonsDone = Number(s.summonsDone) || 0;
+  s.levelUpsDone = Number(s.levelUpsDone) || 0;
 
   if (s.dailyDungeonDate !== todayKey()) {
     s.dailyDungeonDate = todayKey();
@@ -316,6 +424,8 @@ function getGuildForUser(userId) {
 function getCatalogPayload(userId) {
   return {
     gates: GATE_TIERS,
+    storyChapters: STORY_CHAPTERS,
+    missions: MISSION_TEMPLATES,
     shopItems: SHOP_ITEMS,
     loginRewards: DAILY_LOGIN_REWARDS,
     today: todayKey(),
@@ -343,7 +453,7 @@ app.use(
   "/api",
   rateLimit({
     windowMs: 60_000,
-    limit: 180,
+    limit: 220,
     standardHeaders: true,
     legacyHeaders: false
   })
@@ -475,6 +585,7 @@ app.post("/api/hunter/levelup", requireAuth, (req, res) => {
       s.gold -= costGold;
       h.level = (h.level || 1) + 1;
       h.power = calcHunterPower(h, s.inventory);
+      s.levelUpsDone = (s.levelUpsDone || 0) + 1;
       return { hunter: h };
     });
     res.json(out);
@@ -523,6 +634,30 @@ app.post("/api/equip/roll", requireAuth, (req, res) => {
       const item = rollEquipment();
       s.inventory.push(item);
       return { item };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/missions/claim", requireAuth, (req, res) => {
+  try {
+    const missionId = String(req.body.missionId || "");
+    const m = MISSION_TEMPLATES.find((x) => x.id === missionId);
+    if (!m) throw new Error("ไม่พบภารกิจนี้");
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.claimedMissions.includes(m.id)) {
+        throw new Error("รับรางวัลภารกิจนี้ไปแล้ว");
+      }
+      const curVal = Number(s[m.statKey] || 0);
+      if (curVal < m.target) {
+        throw new Error(`ยังไม่ครบเงื่อนไข (${curVal}/${m.target})`);
+      }
+      s.claimedMissions.push(m.id);
+      s.gold += m.rewardGold;
+      s.gems += m.rewardGems;
+      return { claimed: m };
     });
     res.json(out);
   } catch (e) {
@@ -665,6 +800,22 @@ app.post("/api/gate/select", requireAuth, (req, res) => {
   }
 });
 
+app.post("/api/story/select", requireAuth, (req, res) => {
+  try {
+    const out = loadAndSave(req.session.user.id, (s) => {
+      const idx = Number(req.body.storyIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= STORY_CHAPTERS.length) {
+        throw new Error("บทสตอรี่ไม่ถูกต้อง");
+      }
+      s.storyIndex = idx;
+      return { story: getStoryInfo(idx) };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 app.post("/api/summon", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
@@ -688,6 +839,7 @@ app.post("/api/summon", requireAuth, (req, res) => {
       s.hunters.push(hero);
       if (s.team.length < 4) s.team.push(hero.id);
       if (rarity === "UR" || rarity === "SSR") s.pity = 0;
+      s.summonsDone = (s.summonsDone || 0) + 1;
       return { hero };
     });
     res.json(out);
@@ -1064,6 +1216,7 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
       req.body && req.body.gateIndex !== undefined && req.body.gateIndex !== null
         ? Number(req.body.gateIndex)
         : null;
+    const repeatMode = Boolean(req.body && req.body.repeatMode);
 
     const out = loadAndSave(req.session.user.id, (s) => {
       if (s.hunters.length === 0) {
@@ -1097,6 +1250,7 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
 
       let reward = { gold: 0, exp: 0, gems: 0 };
       if (battle.win) {
+        s.gatesCleared = (s.gatesCleared || 0) + 1;
         reward = {
           gold: gateInfo.goldBase,
           exp: gateInfo.expBase,
@@ -1105,10 +1259,67 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
         s.gold += reward.gold;
         s.gems += reward.gems;
         grantExpAndRank(s, reward.exp);
-        if (s.gateIndex < GATE_TIERS.length - 1) s.gateIndex++;
+        if (!repeatMode && s.gateIndex < GATE_TIERS.length - 1) {
+          s.gateIndex++;
+        }
       }
 
-      return { win: battle.win, battle, reward, gate: gateInfo };
+      return { win: battle.win, battle, reward, gate: gateInfo, repeatMode };
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/story/clear", requireAuth, (req, res) => {
+  try {
+    const requestedIdx =
+      req.body && req.body.storyIndex !== undefined && req.body.storyIndex !== null
+        ? Number(req.body.storyIndex)
+        : null;
+
+    const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) {
+        throw new Error("ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อน");
+      }
+      if (requestedIdx !== null && Number.isInteger(requestedIdx)) {
+        if (requestedIdx < 0 || requestedIdx >= STORY_CHAPTERS.length) {
+          throw new Error("บทสตอรี่ไม่ถูกต้อง");
+        }
+        s.storyIndex = requestedIdx;
+      }
+      const st = getStoryInfo(s.storyIndex);
+
+      const battle = simulateBattle(s, {
+        title: `${st.chapter}: ${st.title}`,
+        danger: st.danger,
+        mult: st.mult,
+        allowPermadeath: true,
+        enemyLabel: st.enemyLabel
+      });
+
+      if (battle.deadHunterIds.length > 0) {
+        const deadSet = new Set(battle.deadHunterIds);
+        s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
+        s.team = s.team.filter((tid) => !deadSet.has(tid));
+        s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) {
+          s.team = [s.hunters[0].id];
+        }
+      }
+
+      let reward = { gold: 0, exp: 0, gems: 0 };
+      if (battle.win) {
+        s.storyCleared = (s.storyCleared || 0) + 1;
+        reward = { gold: st.goldBase, exp: st.expBase, gems: st.gemBase };
+        s.gold += reward.gold;
+        s.gems += reward.gems;
+        grantExpAndRank(s, reward.exp);
+        if (s.storyIndex < STORY_CHAPTERS.length - 1) s.storyIndex++;
+      }
+
+      return { win: battle.win, battle, reward, story: st };
     });
     res.json(out);
   } catch (e) {
