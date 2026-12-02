@@ -10,6 +10,20 @@ const DEFAULT_GATES = [
   { rank: "S", title: "S-Rank / Red Gate", subtitle: "เกตระดับหายนะ · เกาะเจจู & ราชันอสูร", danger: "หายนะ (RED GATE)", mult: 4.30, goldBase: 800, expBase: 200, gemBase: 12 }
 ];
 
+function domId(raw) {
+  return String(raw ?? "").replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&",
+    "<": "<",
+    ">": ">",
+    '"': """,
+    "'": "'"
+  }[c]));
+}
+
 // วาดตัวละครเป็นตัวจริง (Character Sprite SVG) ตาม theme
 function renderCharacterSprite(theme, isEnemy = false) {
   const flip = isEnemy ? "transform: scaleX(-1);" : "";
@@ -142,6 +156,29 @@ function toast(t) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
+function normalizeSave(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const hunters = Array.isArray(raw.hunters) ? raw.hunters : [];
+  const validIds = new Set(hunters.map(h => h.id));
+  let team = Array.isArray(raw.team)
+    ? raw.team.filter(id => validIds.has(id)).slice(0, 4)
+    : [];
+  if (!team.length && hunters.length) {
+    team = hunters.slice(0, 4).map(h => h.id);
+  }
+  return {
+    ...raw,
+    hunters,
+    team,
+    gateIndex: Number(raw.gateIndex) || 0,
+    level: Number(raw.level) || 1,
+    exp: Number(raw.exp) || 0,
+    gold: Number(raw.gold) || 0,
+    gems: Number(raw.gems) || 0,
+    rank: raw.rank || "E"
+  };
+}
+
 function setAuthMode(m) {
   authMode = m;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.auth === m));
@@ -181,7 +218,7 @@ async function enterGame() {
     return;
   }
   const data = await api("/api/save");
-  save = data.save;
+  save = normalizeSave(data.save);
   gates = Array.isArray(data.gates) && data.gates.length ? data.gates : DEFAULT_GATES;
 
   if ($("auth")) $("auth").hidden = true;
@@ -221,9 +258,9 @@ function ensureCustomPanels() {
       try {
         const d = await api("/api/team", {
           method: "POST",
-          body: JSON.stringify({ teamIds: save.team || [] })
+          body: JSON.stringify({ teamIds: save?.team || [] })
         });
-        save = d.save;
+        save = normalizeSave(d.save) || save;
         render();
         toast("บันทึกการจัดทีมเรียบร้อยแล้ว");
       } catch (e) {
@@ -247,7 +284,7 @@ function ensureCustomPanels() {
 }
 
 function toggleHunterInTeam(hunterId) {
-  if (!save) return;
+  if (!save || !hunterId) return;
   save.team = Array.isArray(save.team) ? [...save.team] : [];
   const idx = save.team.indexOf(hunterId);
   if (idx >= 0) {
@@ -264,7 +301,7 @@ function toggleHunterInTeam(hunterId) {
 function renderTeamSlots() {
   const row = $("teamSlotsRow");
   if (!row || !save) return;
-  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
+  const hunters = save.hunters || [];
   const activeTeam = (save.team || []).map(id => hunters.find(h => h.id === id)).filter(Boolean);
   let html = "";
   for (let i = 0; i < 4; i++) {
@@ -290,7 +327,7 @@ function renderTeamSlots() {
 function renderHunterCards() {
   const list = $("hunterList");
   if (!list || !save) return;
-  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
+  const hunters = save.hunters || [];
   const teamSet = new Set(save.team || []);
   list.innerHTML = hunters.map(h => {
     const inTeam = teamSet.has(h.id);
@@ -346,7 +383,7 @@ function renderGateCards() {
           method: "POST",
           body: JSON.stringify({ gateIndex: Number(el.dataset.gateIdx) })
         });
-        save = d.save;
+        save = normalizeSave(d.save) || save;
         render();
         toast(`เลือก ${d.gate?.title || getCurrentGate().title} แล้ว`);
       } catch (e) {
@@ -358,13 +395,13 @@ function renderGateCards() {
 
 function render() {
   if (!save) return;
-  const hunters = Array.isArray(save.hunters) ? save.hunters : [];
+  const hunters = save.hunters || [];
   const gate = getCurrentGate();
   const teamLen = (save.team || []).length || Math.min(hunters.length, 4);
-  const level = Number(save.level) || 1;
-  const exp = Number(save.exp) || 0;
-  const gold = Number(save.gold) || 0;
-  const gems = Number(save.gems) || 0;
+  const level = save.level || 1;
+  const exp = save.exp || 0;
+  const gold = save.gold || 0;
+  const gems = save.gems || 0;
 
   if ($("mainHunterName")) $("mainHunterName").textContent = hunters[0]?.name || "นักล่าใหม่";
   if ($("mainPower")) $("mainPower").textContent = hunters[0]?.power || 0;
@@ -387,16 +424,6 @@ function render() {
   renderGateCards();
 }
 
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&",
-    "<": "<",
-    ">": ">",
-    '"': """,
-    "'": "'"
-  }[c]));
-}
-
 function showPage(p) {
   document.querySelectorAll(".page").forEach(x => { x.hidden = x.id !== "page-" + p; });
   document.querySelectorAll(".navbtn").forEach(x => x.classList.toggle("active", x.dataset.page === p));
@@ -416,7 +443,7 @@ if ($("summonBtn")) {
     btn.disabled = true;
     try {
       const d = await api("/api/summon", { method: "POST", body: "{}" });
-      if (d.save) save = d.save;
+      if (d.save) save = normalizeSave(d.save) || save;
       render();
       const sk = Array.isArray(d.hero?.skills) ? d.hero.skills.map(x => x.name).join(", ") : "";
       if ($("summonResult")) {
@@ -444,14 +471,17 @@ function playGateAnimation(data, onFinish) {
   const modal = document.createElement("div");
   modal.id = "battleArenaModal";
 
-  const renderFighter = (u, isEnemy) => `
-    <div class="fighter-actor ${isEnemy ? "enemy" : ""}" id="unit_${esc(u.instanceId)}">
-      ${renderCharacterSprite(u.theme, isEnemy)}
-      <div style="font-weight:bold;font-size:12px;">${esc(u.name)}</div>
-      <div class="hp-track"><div class="hp-bar" id="hpfill_${esc(u.instanceId)}" style="width:100%;"></div></div>
-      <div class="hp-label" id="hptext_${esc(u.instanceId)}">${esc(u.maxHp)}/${esc(u.maxHp)}${(u.shield || 0) > 0 ? ` (+โล่ ${esc(u.shield)})` : ""}</div>
-    </div>
-  `;
+  const renderFighter = (u, isEnemy) => {
+    const uid = domId(u.instanceId);
+    return `
+      <div class="fighter-actor ${isEnemy ? "enemy" : ""}" id="unit_${uid}">
+        ${renderCharacterSprite(u.theme, isEnemy)}
+        <div style="font-weight:bold;font-size:12px;">${esc(u.name)}</div>
+        <div class="hp-track"><div class="hp-bar" id="hpfill_${uid}" style="width:100%;"></div></div>
+        <div class="hp-label" id="hptext_${uid}">${esc(u.maxHp)}/${esc(u.maxHp)}${(u.shield || 0) > 0 ? ` (+โล่ ${esc(u.shield)})` : ""}</div>
+      </div>
+    `;
+  };
 
   modal.innerHTML = `
     <div class="arena-stage">
@@ -483,8 +513,8 @@ function playGateAnimation(data, onFinish) {
   let timerId = null;
   let idx = 0;
 
-  const spawnPopup = (unitId, text, color) => {
-    const card = document.getElementById("unit_" + unitId);
+  const spawnPopup = (rawId, text, color) => {
+    const card = document.getElementById("unit_" + domId(rawId));
     if (!card) return;
     const p = document.createElement("div");
     p.className = "dmg-popup";
@@ -496,56 +526,59 @@ function playGateAnimation(data, onFinish) {
 
   const applyEvent = ev => {
     if (!ev) return;
-    const atkCard = document.getElementById("unit_" + ev.attackerId);
-    const tgtCard = document.getElementById("unit_" + ev.targetId);
+    try {
+      const atkCard = document.getElementById("unit_" + domId(ev.attackerId));
+      const tgtId = domId(ev.targetId);
+      const tgtCard = document.getElementById("unit_" + tgtId);
 
-    if (atkCard) {
-      const atkClass = String(ev.attackerId || "").startsWith("enemy_") ? "anim-atk-enemy" : "anim-atk-ally";
-      atkCard.classList.remove("anim-atk-ally", "anim-atk-enemy");
-      void atkCard.offsetWidth;
-      atkCard.classList.add(atkClass);
-    }
-
-    if (tgtCard) {
-      if (ev.type === "damage") {
-        tgtCard.classList.remove("anim-hit");
-        void tgtCard.offsetWidth;
-        tgtCard.classList.add("anim-hit");
-        spawnPopup(ev.targetId, ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
-      } else if (ev.type === "heal") {
-        tgtCard.classList.remove("anim-heal");
-        void tgtCard.offsetWidth;
-        tgtCard.classList.add("anim-heal");
-        spawnPopup(ev.targetId, `+${ev.amount} HP`, "#2ed573");
-      } else if (ev.type === "shield") {
-        spawnPopup(ev.targetId, `+โล่ ${ev.amount}`, "#38bdf8");
+      if (atkCard) {
+        const atkClass = String(ev.attackerId || "").startsWith("enemy_") ? "anim-atk-enemy" : "anim-atk-ally";
+        atkCard.classList.remove("anim-atk-ally", "anim-atk-enemy");
+        void atkCard.offsetWidth;
+        atkCard.classList.add(atkClass);
       }
 
-      const maxHp = Math.max(1, Number(ev.targetMaxHp) || 1);
-      const curHp = Math.max(0, Number(ev.targetHp) || 0);
-      const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
-      const fill = document.getElementById("hpfill_" + ev.targetId);
-      const txt = document.getElementById("hptext_" + ev.targetId);
-      if (fill) {
-        fill.style.width = pct + "%";
-        fill.style.background = pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
-      }
-      if (txt) {
-        txt.textContent = `${curHp}/${maxHp}${(ev.targetShield || 0) > 0 ? ` (+โล่ ${ev.targetShield})` : ""}`;
-      }
-      if (curHp <= 0) {
-        tgtCard.style.opacity = "0.35";
-        tgtCard.style.filter = "grayscale(100%)";
-      }
-    }
+      if (tgtCard) {
+        if (ev.type === "damage") {
+          tgtCard.classList.remove("anim-hit");
+          void tgtCard.offsetWidth;
+          tgtCard.classList.add("anim-hit");
+          spawnPopup(ev.targetId, ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
+        } else if (ev.type === "heal") {
+          tgtCard.classList.remove("anim-heal");
+          void tgtCard.offsetWidth;
+          tgtCard.classList.add("anim-heal");
+          spawnPopup(ev.targetId, `+${ev.amount} HP`, "#2ed573");
+        } else if (ev.type === "shield") {
+          spawnPopup(ev.targetId, `+โล่ ${ev.amount}`, "#38bdf8");
+        }
 
-    if (ev.log && logBox) {
-      const line = document.createElement("div");
-      line.textContent = "• " + ev.log;
-      line.style.color = ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
-      logBox.appendChild(line);
-      logBox.scrollTop = logBox.scrollHeight;
-    }
+        const maxHp = Math.max(1, Number(ev.targetMaxHp) || 1);
+        const curHp = Math.max(0, Number(ev.targetHp) || 0);
+        const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
+        const fill = document.getElementById("hpfill_" + tgtId);
+        const txt = document.getElementById("hptext_" + tgtId);
+        if (fill) {
+          fill.style.width = pct + "%";
+          fill.style.background = pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
+        }
+        if (txt) {
+          txt.textContent = `${curHp}/${maxHp}${(ev.targetShield || 0) > 0 ? ` (+โล่ ${ev.targetShield})` : ""}`;
+        }
+        if (curHp <= 0) {
+          tgtCard.style.opacity = "0.35";
+          tgtCard.style.filter = "grayscale(100%)";
+        }
+      }
+
+      if (ev.log && logBox) {
+        const line = document.createElement("div");
+        line.textContent = "• " + ev.log;
+        line.style.color = ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
+        logBox.appendChild(line);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+    } catch (_) {}
   };
 
   const finishBattle = () => {
@@ -611,7 +644,7 @@ if ($("clearDungeon")) {
     try {
       const d = await api("/api/dungeon/clear", { method: "POST", body: "{}" });
       playGateAnimation(d, () => {
-        if (d.save) save = d.save;
+        if (d.save) save = normalizeSave(d.save) || save;
         render();
         isBattling = false;
         btn.disabled = false;
