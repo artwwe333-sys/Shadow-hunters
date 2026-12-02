@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SHADOW HUNTER — Gate & Hunter RPG</title>
+  <title>SHADOW HUNTER — Summon To Die Gate RPG</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
   <section id="auth" class="auth-wrap">
     <div class="auth-card card">
       <h1>SHADOW HUNTER</h1>
-      <p class="muted">สมาคมฮันเตอร์และระบบเกตสไตล์ Solo Leveling</p>
+      <p class="muted">บุกเกต Solo Leveling · กาชาฮีโร่ตายถาวรแบบ Summon To Die</p>
       <div class="tabs">
         <button type="button" class="tab active" data-auth="login">เข้าสู่ระบบ</button>
         <button type="button" class="tab" data-auth="register">สมัครสมาชิก</button>
@@ -55,10 +55,11 @@
           <div><small class="muted">สมาชิกในทีม</small><div id="teamCount">1 / 4</div></div>
           <div><small class="muted">เกตปัจจุบัน</small><div id="homeFloor">E-Rank Gate</div></div>
           <div><small class="muted">เลเวล / แรงก์</small><div>Lv.<span id="level">1</span> (<span id="rank">E</span>)</div></div>
+          <div><small class="muted">ฮันเตอร์ที่ตายถาวร</small><div id="deadCount" style="color:#f87171;">0</div></div>
           <div><small class="muted">EXP</small><div id="exp">0 / 100 EXP</div></div>
           <div><small class="muted">Gold</small><div id="gold">0</div></div>
           <div><small class="muted">Gems</small><div id="gems">0</div></div>
-          <div><small class="muted">ฮันเตอร์ทั้งหมด</small><div id="hunterCount">0</div></div>
+          <div><small class="muted">ฮันเตอร์ที่รอดชีวิต</small><div id="hunterCount">0</div></div>
         </div>
 
         <div class="card stack">
@@ -99,7 +100,7 @@
           <div class="row-between">
             <div>
               <b>จัดทีมฮันเตอร์ลงสนาม (สูงสุด 4 ตัว)</b>
-              <div class="muted">คลิกฮันเตอร์เพื่อเพิ่มหรือถอดออกจากทีม</div>
+              <div class="muted">คลิกฮันเตอร์เพื่อเพิ่มหรือถอดออกจากทีม · คำเตือน: ฮันเตอร์ที่ตายในเกตจะตายถาวร</div>
             </div>
             <button id="saveTeamBtn" type="button" class="primary">บันทึกทีม</button>
           </div>
@@ -110,7 +111,7 @@
 
       <div id="page-summon" class="page card stack" hidden>
         <b>อัญเชิญฮันเตอร์ (ใช้ 10 Gems)</b>
-        <p class="muted">มีโอกาสได้รับตัวละครระดับ R, SR, SSR และ UR พร้อมสกิลสุ่มและพาสซีพประจำตัว</p>
+        <p class="muted">สุ่มฮันเตอร์ระดับ R, SR, SSR, UR พร้อมสกิลสุ่มและพาสซีพประจำตัว</p>
         <div><button id="summonBtn" type="button" class="primary">อัญเชิญฮันเตอร์</button></div>
         <div id="summonResult" class="result-box"></div>
       </div>
@@ -118,10 +119,10 @@
       <div id="page-gate" class="page card stack" hidden>
         <div class="row-between">
           <div>
-            <b>ระบบเกต (Gates)</b>
-            <div class="muted">เกตปัจจุบัน: <strong id="floor">E-Rank</strong></div>
+            <b>ระบบเกต (Gates) — Permadeath</b>
+            <div class="muted">เกตปัจจุบัน: <strong id="floor">E-Rank Gate</strong> · ตายแล้วตายเลย!</div>
           </div>
-          <button id="clearDungeon" type="button" class="primary">เข้าสู่เกตและต่อสู้</button>
+          <button id="clearDungeon" type="button" class="primary">บุกเกตและต่อสู้</button>
         </div>
         <div id="gateCardsGrid" class="gate-grid"></div>
       </div>
