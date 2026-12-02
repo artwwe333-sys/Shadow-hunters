@@ -3,128 +3,139 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SHADOW HUNTER — Summon To Die Gate RPG</title>
+  <title>SHADOW HUNTER — Summon To Die UI</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
 
-  <section id="auth" class="auth-wrap">
-    <div class="auth-card card">
-      <h1>SHADOW HUNTER</h1>
-      <p class="muted">บุกเกต Solo Leveling · กาชาฮีโร่ตายถาวรแบบ Summon To Die</p>
+  <!-- หน้า Login / Register -->
+  <section id="auth" class="auth-shell">
+    <div class="auth-panel">
+      <div class="brand-row">
+        <span class="skull-dot">☠</span>
+        <div>
+          <h1 class="brand-title">SHADOW HUNTER</h1>
+          <div class="brand-sub">PERMADEATH GATE & SUMMON RPG</div>
+        </div>
+      </div>
+
       <div class="tabs">
         <button type="button" class="tab active" data-auth="login">เข้าสู่ระบบ</button>
         <button type="button" class="tab" data-auth="register">สมัครสมาชิก</button>
       </div>
-      <form id="authForm" class="stack">
+
+      <form id="authForm" class="auth-form">
         <label>
           <span>ชื่อผู้ใช้</span>
-          <input id="username" name="username" type="text" required autocomplete="username" placeholder="เช่น jinwoo" />
+          <input id="username" name="username" type="text" required autocomplete="username" placeholder="กรอกชื่อฮันเตอร์..." />
         </label>
         <label>
           <span>รหัสผ่าน</span>
           <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="อย่างน้อย 8 ตัวอักษร" />
         </label>
-        <div id="authError" class="error-text"></div>
-        <button id="authSubmit" class="primary" type="submit">เข้าสู่ระบบ</button>
+        <div id="authError" class="err-msg"></div>
+        <button id="authSubmit" type="submit" class="btn btn-crimson full">เข้าสู่ระบบ</button>
       </form>
     </div>
   </section>
 
-  <section id="game" class="game-wrap" hidden>
-    <header class="topbar card">
-      <div>
-        <strong id="welcome">ยินดีต้อนรับ</strong>
-        <span id="userBadge" class="badge">GUEST</span>
+  <!-- หน้าหลักในเกม -->
+  <section id="game" class="game-shell" hidden>
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="skull-dot small">☠</span>
+        <div>
+          <div class="hud-title">SHADOW HUNTER</div>
+          <div class="hud-user"><span id="welcome">ยินดีต้อนรับ</span> · <span id="userBadge" class="tag-role">GUEST</span></div>
+        </div>
       </div>
-      <nav class="nav">
-        <button type="button" class="navbtn active" data-page="home">หน้าหลัก</button>
-        <button type="button" class="navbtn" data-page="hunters">จัดทีม & ฮันเตอร์</button>
-        <button type="button" class="navbtn" data-page="summon">อัญเชิญ</button>
-        <button type="button" class="navbtn" data-page="gate">บุกเกต</button>
-        <button type="button" id="logout">ออกจากระบบ</button>
-      </nav>
+
+      <div class="hud-resources">
+        <div class="res-pill"><span>LV</span><strong id="level">1</strong> <small>(<span id="rank">E</span>)</small></div>
+        <div class="res-pill"><span>EXP</span><strong id="exp">0/100</strong></div>
+        <div class="res-pill gold"><span>GOLD</span><strong id="gold">0</strong></div>
+        <div class="res-pill gem"><span>GEMS</span><strong id="gems">0</strong></div>
+        <div class="res-pill dead"><span>DEAD</span><strong id="deadCount">0</strong></div>
+        <button type="button" id="logout" class="btn btn-ghost">ออก</button>
+      </div>
     </header>
 
-    <main class="container">
-      <div id="page-home" class="page stack">
-        <div class="card stat-grid">
-          <div><small class="muted">หัวหน้าทีม</small><div id="mainHunterName">-</div></div>
-          <div><small class="muted">พลัง</small><div id="mainPower">0</div></div>
-          <div><small class="muted">สมาชิกในทีม</small><div id="teamCount">1 / 4</div></div>
-          <div><small class="muted">เกตปัจจุบัน</small><div id="homeFloor">E-Rank Gate</div></div>
-          <div><small class="muted">เลเวล / แรงก์</small><div>Lv.<span id="level">1</span> (<span id="rank">E</span>)</div></div>
-          <div><small class="muted">ฮันเตอร์ที่ตายถาวร</small><div id="deadCount" style="color:#f87171;">0</div></div>
-          <div><small class="muted">EXP</small><div id="exp">0 / 100 EXP</div></div>
-          <div><small class="muted">Gold</small><div id="gold">0</div></div>
-          <div><small class="muted">Gems</small><div id="gems">0</div></div>
-          <div><small class="muted">ฮันเตอร์ที่รอดชีวิต</small><div id="hunterCount">0</div></div>
-        </div>
-
-        <div class="card stack">
-          <b>ภารกิจสมาคม</b>
-          <div>
-            <div>อัญเชิญฮันเตอร์เพิ่ม: <span id="missionSummonCount">0/1</span></div>
-            <div class="progress-bar"><div id="missionSummonProgress" class="progress-fill"></div></div>
-          </div>
-          <div>
-            <div>ก้าวสู่เกตระดับถัดไป: <span id="missionDungeonCount">0/1</span></div>
-            <div class="progress-bar"><div id="missionDungeonProgress" class="progress-fill"></div></div>
-          </div>
-          <div class="row-actions">
-            <button type="button" class="primary" data-goto="hunters">ไปจัดทีม</button>
-            <button type="button" data-goto="summon">ไปอัญเชิญ</button>
-            <button type="button" class="primary" data-goto="gate">ไปบุกเกต</button>
-          </div>
-        </div>
-
-        <div class="card chat-card">
-          <div class="chat-main stack">
-            <b>แชทสมาคมฮันเตอร์</b>
-            <div id="chatLog" class="chat-log"></div>
-            <form id="chatForm" class="chat-form">
-              <input id="chatInput" type="text" maxlength="180" placeholder="พิมพ์ข้อความ..." />
-              <button type="submit" class="primary">ส่ง</button>
-            </form>
-          </div>
-          <div class="chat-side">
-            <b>ออนไลน์</b>
-            <div id="onlineList" class="online-list"></div>
-          </div>
-        </div>
-      </div>
-
-      <div id="page-hunters" class="page stack" hidden>
-        <div id="teamBuilderBox" class="card stack">
-          <div class="row-between">
+    <main class="main-grid">
+      <!-- คอลัมน์ซ้าย: กระดานจัดทีม 4 ช่อง + รายชื่อฮันเตอร์ที่รอดชีวิต -->
+      <div class="left-col">
+        <section class="panel">
+          <div class="panel-head">
             <div>
-              <b>จัดทีมฮันเตอร์ลงสนาม (สูงสุด 4 ตัว)</b>
-              <div class="muted">คลิกฮันเตอร์เพื่อเพิ่มหรือถอดออกจากทีม · คำเตือน: ฮันเตอร์ที่ตายในเกตจะตายถาวร</div>
+              <h2>ACTIVE SQUAD (สูงสุด 4)</h2>
+              <p>คลิกช่องทีมเพื่อถอด หรือคลิกฮันเตอร์ด้านล่างเพื่อส่งลงสนาม · <b>ตายแล้วตายถาวร</b></p>
             </div>
-            <button id="saveTeamBtn" type="button" class="primary">บันทึกทีม</button>
+            <div class="head-actions">
+              <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
+              <span class="mini-stat">พลังหัวหน้า: <b id="mainPower">0</b></span>
+              <button type="button" id="saveTeamBtn" class="btn btn-cyan">บันทึกทีม</button>
+            </div>
           </div>
-          <div id="teamSlotsRow" class="team-slot-bar"></div>
-        </div>
-        <div id="hunterList" class="hunter-grid"></div>
+          <div id="teamSlotsRow" class="squad-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ROSTER — ฮันเตอร์ในครอบครอง</h2>
+              <p>เลือกฮันเตอร์เข้าทีม (หัวหน้าทีม: <b id="mainHunterName">-</b> · ทีม <b id="teamCount">0/4</b>)</p>
+            </div>
+          </div>
+          <div id="hunterList" class="roster-grid"></div>
+        </section>
       </div>
 
-      <div id="page-summon" class="page card stack" hidden>
-        <b>อัญเชิญฮันเตอร์ (ใช้ 10 Gems)</b>
-        <p class="muted">สุ่มฮันเตอร์ระดับ R, SR, SSR, UR พร้อมสกิลสุ่มและพาสซีพประจำตัว</p>
-        <div><button id="summonBtn" type="button" class="primary">อัญเชิญฮันเตอร์</button></div>
-        <div id="summonResult" class="result-box"></div>
-      </div>
-
-      <div id="page-gate" class="page card stack" hidden>
-        <div class="row-between">
-          <div>
-            <b>ระบบเกต (Gates) — Permadeath</b>
-            <div class="muted">เกตปัจจุบัน: <strong id="floor">E-Rank Gate</strong> · ตายแล้วตายเลย!</div>
+      <!-- คอลัมน์ขวา: แผงกาชา SUMMON + แผงบุกเกต GATE + แชทสมาคม -->
+      <div class="right-col">
+        <section class="panel summon-panel">
+          <div class="panel-head">
+            <div>
+              <h2>SUMMON ALTAR</h2>
+              <p>อัญเชิญฮันเตอร์สุ่มสกิล & พาสซีพ (ใช้ <b>10 Gems</b>)</p>
+            </div>
+            <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10)</button>
           </div>
-          <button id="clearDungeon" type="button" class="primary">บุกเกตและต่อสู้</button>
-        </div>
-        <div id="gateCardsGrid" class="gate-grid"></div>
+          <div id="summonResult" class="summon-banner">กด SUMMON เพื่ออัญเชิญฮันเตอร์เข้าสู่กองกำลัง</div>
+        </section>
+
+        <section class="panel gate-panel">
+          <div class="panel-head">
+            <div>
+              <h2>GATE RAID — <span id="homeFloor">E-Rank Gate</span></h2>
+              <p>เกตปัจจุบัน: <b id="floor">E-Rank Gate</b> · พ่ายแพ้หรือ HP 0 = ตายถาวร</p>
+            </div>
+            <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
+          </div>
+          <div id="gateCardsGrid" class="gate-list"></div>
+        </section>
+
+        <section class="panel mission-panel">
+          <div class="mission-item">
+            <div class="mission-top"><span>อัญเชิญฮันเตอร์เพิ่ม</span><b id="missionSummonCount">0/1</b></div>
+            <div class="bar-bg"><div id="missionSummonProgress" class="bar-fill"></div></div>
+          </div>
+          <div class="mission-item">
+            <div class="mission-top"><span>ก้าวสู่เกตถัดไป</span><b id="missionDungeonCount">0/1</b></div>
+            <div class="bar-bg"><div id="missionDungeonProgress" class="bar-fill"></div></div>
+          </div>
+        </section>
+
+        <section class="panel chat-panel">
+          <div class="chat-head">
+            <b>GUILD CHAT</b>
+            <span class="online-count">ออนไลน์: <span id="onlineList">กำลังโหลด...</span></span>
+          </div>
+          <div id="chatLog" class="chat-box"></div>
+          <form id="chatForm" class="chat-input-row">
+            <input id="chatInput" type="text" maxlength="180" placeholder="ส่งข้อความถึงฮันเตอร์คนอื่น..." />
+            <button type="submit" class="btn btn-ghost">ส่ง</button>
+          </form>
+        </section>
       </div>
     </main>
   </section>
