@@ -83,7 +83,7 @@ function render(){
 
   $("hunterList").innerHTML=save.hunters.map(h=>{
     const skillText = h.skills ? h.skills.map(s=>s.name).join(" / ") : "โจมตีพื้นฐาน";
-    const passiveText = h.passive ? ★ ${h.passive.name}: ${h.passive.desc} : "";
+    const passiveText = h.passive ? `★ ${h.passive.name}: ${h.passive.desc}` : "";
     return `
       <div class="hunter card" style="flex-direction:column;align-items:stretch;gap:6px;">
         <div style="display:flex;align-items:center;gap:10px;">
@@ -96,14 +96,14 @@ function render(){
         </div>
         <div style="font-size:12px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.08);padding-top:4px;">
           <div><b>สกิลสุ่ม:</b> ${esc(skillText)}</div>
-          ${passiveText ? <div style="color:#fbbf24;">${esc(passiveText)}</div> : ""}
+          ${passiveText ? `<div style="color:#fbbf24;">${esc(passiveText)}</div>` : ""}
         </div>
       </div>
     `;
   }).join("");
 }
 
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&","<":"<",">":">",'"':""","'":"'"}[c]))}
 function showPage(p){document.querySelectorAll(".page").forEach(x=>x.hidden=x.id!=="page-"+p);document.querySelectorAll(".navbtn").forEach(x=>x.classList.toggle("active",x.dataset.page===p))}
 document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
 
@@ -182,7 +182,90 @@ function playDungeonAnimation(data, onFinish){
         tgtCard.classList.remove("anim-hit");
         void tgtCard.offsetWidth;
         tgtCard.classList.add("anim-hit");
-        spawnFloat(ev.targetId, ev.isCrit ? -${ev.amount} CRIT! : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
+        spawnFloat(ev.targetId, ev.isCrit ? `-${ev.amount} CRIT!` : `-${ev.amount}`, ev.isCrit ? "#fbbf24" : "#ff4757");
       } else if(ev.type === "heal"){
         tgtCard.classList.remove("anim-heal");
-        void tgtCard.offsetWid
+        void tgtCard.offsetWidth;
+        tgtCard.classList.add("anim-heal");
+        spawnFloat(ev.targetId, `+${ev.amount} HP`, "#2ed573");
+      } else if(ev.type === "shield"){
+        spawnFloat(ev.targetId, `+โล่ ${ev.amount}`, "#38bdf8");
+      }
+
+      const pct = Math.max(0, Math.min(100, (ev.targetHp / ev.targetMaxHp) * 100));
+      const fill = document.getElementById("hpfill_" + ev.targetId);
+      const txt = document.getElementById("hptext_" + ev.targetId);
+      if(fill){
+        fill.style.width = pct + "%";
+        fill.style.background = pct <= 25 ? "#ff4757" : pct <= 50 ? "#ffa502" : "#2ed573";
+      }
+      if(txt){
+        txt.textContent = `HP: ${ev.targetHp}/${ev.targetMaxHp}${ev.targetShield>0?` (+โล่ ${ev.targetShield})`:""}`;
+      }
+      if(ev.targetHp <= 0){
+        tgtCard.style.opacity = "0.4";
+        tgtCard.style.filter = "grayscale(100%)";
+      }
+    }
+
+    const p = document.createElement("div");
+    p.textContent = "• " + ev.log;
+    p.style.color = ev.type === "heal" ? "#4ade80" : ev.type === "shield" ? "#38bdf8" : "#f8fafc";
+    logBox.appendChild(p);
+    logBox.scrollTop = logBox.scrollHeight;
+  };
+
+  const finishBattle = () => {
+    stopped = true;
+    const bar = document.getElementById("arenaResultBar");
+    const txt = document.getElementById("arenaResultText");
+    bar.style.display = "block";
+    if(data.win){
+      txt.style.color = "#4ade80";
+      txt.textContent = `🎉 พิชิตดันเจี้ยนสำเร็จ! ได้รับ +${data.reward.gold} Gold · +${data.reward.exp} EXP · +${data.reward.gems} Gems`;
+    } else {
+      txt.style.color = "#f87171";
+      txt.textContent = "💀 ทีมของคุณพ่ายแพ้! ลองอัญเชิญฮันเตอร์เพิ่มหรือจัดทีมใหม่";
+    }
+    document.getElementById("closeArenaBtn").onclick = () => {
+      modal.remove();
+      onFinish();
+    };
+  };
+
+  document.getElementById("skipBattleBtn").onclick = () => {
+    if(stopped) return;
+    data.battle.events.forEach(applyEvent);
+    finishBattle();
+  };
+
+  let idx = 0;
+  const step = () => {
+    if(stopped) return;
+    if(idx >= data.battle.events.length){
+      finishBattle();
+      return;
+    }
+    applyEvent(data.battle.events[idx++]);
+    setTimeout(step, 550);
+  };
+  step();
+}
+
+$("clearDungeon").onclick=async()=>{
+  try{
+    const d=await api("/api/dungeon/clear",{method:"POST",body:"{}"});
+    playDungeonAnimation(d, () => {
+      save=d.save;
+      render();
+      if(d.win) toast(`พิชิตสำเร็จ! +${d.reward.gold} Gold · +${d.reward.exp} EXP · +${d.reward.gems} Gems`);
+      else toast("พ่ายแพ้ในดันเจี้ยน!");
+    });
+  }catch(e){toast(e.message)}
+};
+
+$("logout").onclick=async()=>{if(socket)socket.disconnect();await api("/api/logout",{method:"POST"});$("auth").hidden=false;$("game").hidden=true;$("userBadge").textContent="GUEST"};
+function connectSocket(){if(socket)socket.disconnect();socket=io();socket.on("online",users=>{$("onlineList").innerHTML=users.map(u=>`<div class="online-user">${esc(u)}</div>`).join("")||"ยังไม่มีนักล่าออนไลน์"});socket.on("chat",m=>addChat(m.username,m.text));socket.on("system",m=>addChat("SYSTEM",m.text))}
+function addChat(name,msg){const el=document.createElement("div");el.className="chat-line";const b=document.createElement("b");b.textContent=name+": ";el.append(b,document.createTextNode(msg));$("chatLog").append(el);$("chatLog").scrollTop=$("chatLog").scrollHeight}
+$("chatForm").onsubmit=e=>{e.preventDefault();const v=$("chatInput").value.trim();if(v&&socket){socket.emit("chat",v);$("chatInput").value=""}};
+api("/api/me").then(d=>{if(d.user)enterGame()}).catch(()=>{});
