@@ -33,7 +33,7 @@
 
     <nav class="cat-nav" aria-label="หมวดหมู่ระบบ">
       <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & อุปกรณ์</button>
-      <button type="button" class="cat-btn" data-cat="summon">อัญเชิญ & อุปกรณ์</button>
+      <button type="button" class="cat-btn" data-cat="summon">กาชาตัวละคร & อุปกรณ์</button>
       <button type="button" class="cat-btn" data-cat="gates">ศูนย์รวมด่าน & สตอรี่</button>
       <button type="button" class="cat-btn" data-cat="missions">ภารกิจ</button>
       <button type="button" class="cat-btn" data-cat="shop">ล็อกอิน & ร้านค้า</button>
@@ -46,8 +46,8 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ACTIVE SQUAD (สูงสุด 4)</h2>
-              <p>พลังทีมรวม: <b id="teamPower">0</b> · หัวหน้า: <b id="mainHunterName">-</b> (PWR <b id="mainPower">0</b>)</p>
+              <h2>ACTIVE SQUAD (สูงสุด 4 · ไม่มีตำแหน่งหัวหน้า)</h2>
+              <p>พลังทีมรวม: <b id="teamPower">0</b></p>
             </div>
             <div class="head-actions">
               <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
@@ -61,8 +61,8 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ROSTER & LEVEL UP</h2>
-              <p>แสดงพลังต่อสู้และสเตตัสฮันเตอร์ · กดอัพเลเวลหรือเลือกสวมใส่อุปกรณ์</p>
+              <h2>ROSTER · LEVEL UP · SELL</h2>
+              <p>คลิกการ์ดเพื่อจัดเข้าทีม · อัพเลเวล หรือขายตัวละครรับ Gold</p>
             </div>
             <div class="search-bar">
               <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
@@ -76,6 +76,7 @@
               </select>
               <select id="filterRaritySelect">
                 <option value="ALL">ทุกแรงก์</option>
+                <option value="SECRET">SECRET (ตัวลับ)</option>
                 <option value="UR">UR</option>
                 <option value="SSR">SSR</option>
                 <option value="SR">SR</option>
@@ -97,24 +98,46 @@
         </section>
       </div>
 
-      <!-- หมวด 2: สุ่มฮันเตอร์ + สุ่มอุปกรณ์ อยู่หมวดเดียวกัน -->
+      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร หรือ กาชาอุปกรณ์ + ออโต้ขายตอนสุ่ม -->
       <div class="cat-pane" data-pane="summon">
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>SUMMON ALTAR · สุ่มฮันเตอร์</h2>
-              <p>อัญเชิญฮันเตอร์สุ่มสกิล & พาสซีพ (ใช้ <b>10 Gems</b> · การันตี UR ที่ 35 โรล)</p>
+              <h2>SELECT GACHA BANNER · เลือกตู้กาชา</h2>
+              <p>เลือกเปิดได้ทั้งกาชาตัวละคร และกาชาอุปกรณ์ (มีตัวละครลับ SECRET 3 ตัว)</p>
             </div>
-            <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10 GEMS)</button>
+            <div class="head-actions">
+              <button type="button" id="pickCharacterGachaBtn" class="btn btn-crimson">เปิดกาชาตัวละคร</button>
+              <button type="button" id="pickEquipGachaBtn" class="btn btn-cyan">เปิดกาชาอุปกรณ์</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="characterGachaBox" class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>CHARACTER GACHA · กาชาตัวละคร</h2>
+              <p>
+                เรท: <b>UR 1% · SSR 5%</b> · การันตี SSR: <b id="ssrPityCount">0/50</b> · การันตี UR: <b id="urPityCount">0/100</b>
+              </p>
+            </div>
+            <div class="head-actions">
+              <select id="autoSellModeSelect">
+                <option value="NONE">ออโต้ขาย: ปิด</option>
+                <option value="R">ออโต้ขาย: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขาย: แรงก์ R + SR</option>
+              </select>
+              <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10 GEMS)</button>
+            </div>
           </div>
           <div id="summonResult" class="summon-banner">กด SUMMON เพื่ออัญเชิญฮันเตอร์เข้าสู่กองกำลัง</div>
         </section>
 
-        <section class="panel">
+        <section id="equipGachaBox" class="panel" style="display:none;">
           <div class="panel-head">
             <div>
-              <h2>GEAR GACHA · สุ่มอุปกรณ์</h2>
-              <p>สุ่มอาวุธและเกราะเพิ่ม HP / ATK / DEF ให้ฮันเตอร์</p>
+              <h2>GEAR GACHA · กาชาอุปกรณ์</h2>
+              <p>เรทอุปกรณ์: <b>UR 5%</b> · SSR 15% · SR 30% · R 50%</p>
             </div>
             <div class="head-actions">
               <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
@@ -125,17 +148,18 @@
         </section>
       </div>
 
-      <!-- หมวด 3: รวมด่านทั้งหมด (เกต 14 ด่าน + สตอรี่ Solo Leveling + รายวัน + Arena) -->
+      <!-- หมวด 3: ศูนย์รวมด่าน (เกต 14 ด่าน + สตอรี่ 6 บท + รายวัน + Arena) -->
       <div class="cat-pane" data-pane="gates">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2>GATE RAID (14 ด่าน) — <span id="homeFloor">E-Rank Gate #1</span></h2>
-              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">140</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
+              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">220</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
-              <button type="button" id="repeatGateBtn" class="btn btn-cyan">REPEAT AUTO</button>
+              <button type="button" id="repeatGateBtn" class="btn btn-cyan">REPEAT AUTO (ด่านซ้ำ)</button>
+              <button type="button" id="nextGateAutoBtn" class="btn btn-ghost">NEXT AUTO (ไปด่านถัดไป)</button>
             </div>
           </div>
           <div id="gateCardsGrid" class="gate-list"></div>
@@ -145,9 +169,13 @@
           <div class="panel-head">
             <div>
               <h2>SOLO LEVELING STORY (6 บท) — <span id="activeStoryTitle">บทที่ 1</span></h2>
-              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">180</b></p>
+              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">290</b></p>
             </div>
-            <button type="button" id="clearStoryBtn" class="btn btn-crimson">ลุยด่านสตอรี่</button>
+            <div class="head-actions">
+              <button type="button" id="clearStoryBtn" class="btn btn-crimson">ลุยด่านสตอรี่</button>
+              <button type="button" id="repeatStoryBtn" class="btn btn-cyan">REPEAT STORY (ซ้ำบท)</button>
+              <button type="button" id="nextStoryAutoBtn" class="btn btn-ghost">NEXT STORY (บทถัดไป)</button>
+            </div>
           </div>
           <div id="storyCardsGrid" class="gate-list"></div>
         </section>
@@ -156,7 +184,7 @@
           <div class="panel-head">
             <div>
               <h2>DAILY DUNGEON · หอคอยผลึกมานา</h2>
-              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ชนะรับ Gold, Gems และดรอปอุปกรณ์ (Permadeath)</p>
+              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ความยากสูง · ชนะรับ Gold, Gems และดรอปอุปกรณ์</p>
             </div>
             <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
           </div>
