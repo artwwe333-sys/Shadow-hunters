@@ -10,7 +10,6 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- AUTH SCREEN -->
   <div id="authScreen" class="auth-screen">
     <div class="auth-card">
       <div class="sys-tag">SYSTEM AWAKENING PROTOCOL</div>
@@ -27,7 +26,7 @@
         <input id="authUsername" class="input-dark" type="text" placeholder="เช่น sung_jinwoo" required />
 
         <label class="field-label">รหัสผ่าน (Password)</label>
-        <input id="authPassword" class="input-dark" type="password" placeholder="อย่างน้อย 4 ตัวอักษร" required />
+        <input id="authPassword" class="input-dark" type="password" placeholder="อย่างน้อย 8 ตัวอักษร" required />
 
         <div id="registerClassWrap" style="display:none;">
           <label class="field-label">เลือกคลาสเริ่มต้นของตัวเรา</label>
@@ -46,9 +45,7 @@
     </div>
   </div>
 
-  <!-- MAIN APP SHELL -->
   <div id="appShell" class="app-shell" style="display:none;">
-    <!-- TOP BAR -->
     <header class="topbar">
       <div class="brand-group">
         <span class="brand-mark">◈ SYSTEM</span>
@@ -70,7 +67,6 @@
       <button type="button" id="logoutBtn" class="btn btn-ghost">ออกจากระบบ</button>
     </header>
 
-    <!-- EXP BAR -->
     <div class="exp-strip">
       <div class="exp-meta">
         <span>PLAYER EXP</span>
@@ -81,9 +77,7 @@
       </div>
     </div>
 
-    <!-- MAIN GRID -->
     <div class="main-grid">
-      <!-- LEFT NAV -->
       <aside class="sidebar-nav">
         <button type="button" class="nav-btn active" data-tab="dungeon">เกต & ดันเจี้ยน</button>
         <button type="button" class="nav-btn" data-tab="story">โหมดเนื้อเรื่อง</button>
@@ -97,9 +91,7 @@
         <button type="button" class="nav-btn" data-tab="guild">กิล & แรงก์กิ้ง</button>
       </aside>
 
-      <!-- CENTER CONTENT -->
       <main class="center-stage">
-        <!-- TAB 1: DUNGEON & ARENA -->
         <section id="tab-dungeon" class="tab-panel active">
           <div class="panel-card">
             <div class="panel-head">
@@ -139,14 +131,13 @@
             <h3 class="card-title">ประลองอารีน่า</h3>
             <p class="card-sub">ท้าประลองกับคู่ต่อสู้ตามระดับพลังรบ</p>
             <div class="action-row">
-              <button type="button" class="btn btn-ghost arena-btn" data-tier="1">อารีน่า Tier 1 (เริ่มต้น)</button>
-              <button type="button" class="btn btn-cyan arena-btn" data-tier="2">อารีน่า Tier 2 (กลาง)</button>
-              <button type="button" class="btn btn-gold arena-btn" data-tier="3">อารีน่า Tier 3 (ระดับสูง)</button>
+              <button type="button" class="btn btn-ghost arena-btn" data-tier="1">อารีน่า Tier 1</button>
+              <button type="button" class="btn btn-cyan arena-btn" data-tier="2">อารีน่า Tier 2</button>
+              <button type="button" class="btn btn-gold arena-btn" data-tier="3">อารีน่า Tier 3</button>
             </div>
           </div>
         </section>
 
-        <!-- TAB 2: STORY MODE -->
         <section id="tab-story" class="tab-panel">
           <div class="panel-card">
             <div class="panel-head">
@@ -170,7 +161,6 @@
           </div>
         </section>
 
-        <!-- TAB 3: TOWER -->
         <section id="tab-tower" class="tab-panel">
           <div class="panel-card">
             <div class="sys-tag">CHALLENGE TOWER (1 - 100 FLOORS)</div>
@@ -190,7 +180,6 @@
           </div>
         </section>
 
-        <!-- TAB 4: SQUAD & BAG -->
         <section id="tab-squad" class="tab-panel">
           <div class="panel-card">
             <div class="panel-head">
@@ -219,20 +208,17 @@
               </div>
             </div>
 
-            <div class="action-row" style="margin-bottom:12px;">
-              <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
-                <input type="checkbox" id="useEnhanceProtCheckbox" />
-                <span>ใช้ <b>ใบกันแตก / กันลดขั้น</b> เมื่อตีบวกตั้งแต่ +5 ขึ้นไป (หากพลาดจะลดขั้นแทนการแตกหาย)</span>
-              </label>
-            </div>
-
-            <div class="action-row" style="margin-bottom:14px;">
+            <div class="action-row">
               <button type="button" class="btn btn-ghost" onclick="fuseEquip('R')">หลอม R x3 → SR</button>
               <button type="button" class="btn btn-ghost" onclick="fuseEquip('SR')">หลอม SR x3 → SSR</button>
               <button type="button" class="btn btn-gold" onclick="fuseEquip('SSR')">หลอม SSR x3 → UR</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-left:8px;cursor:pointer;">
+                <input id="useEnhanceProtCheckbox" type="checkbox" checked />
+                <span>ใช้แกนผลึกมานา (1 ชิ้น) กันแตกเมื่อตีบวก +6 ขึ้นไป (พลาดจะลด -1 ขั้นแทนแตก)</span>
+              </label>
             </div>
 
-            <div id="bagEquipGrid" class="cards-grid"></div>
+            <div id="bagEquipGrid" class="cards-grid" style="margin-top:12px;"></div>
           </div>
 
           <div class="panel-card">
@@ -243,20 +229,18 @@
           </div>
         </section>
 
-        <!-- TAB 5: SUMMON & SKILLS -->
         <section id="tab-summon" class="tab-panel">
           <div class="panel-card">
             <div class="sys-tag">HUNTER SUMMONING GATE</div>
             <h2 class="panel-title">อัญเชิญฮันเตอร์</h2>
             <div id="ratesList" class="rates-row"></div>
 
-            <div class="action-row" style="margin-top:12px;">
+            <div class="action-row">
               <label class="field-label" style="margin:0;">ออโต้ขายตัวละคร:</label>
               <select id="autoSellSelect" class="select-dark">
                 <option value="NONE">ไม่ขายอัตโนมัติ</option>
                 <option value="R">ขาย R</option>
                 <option value="R_SR">ขาย R และ SR</option>
-                <option value="R_SR_SSR">ขาย R, SR และ SSR</option>
               </select>
             </div>
 
@@ -274,13 +258,12 @@
             <h3 class="card-title">สุ่มอุปกรณ์</h3>
             <div id="equipRatesList" class="rates-row"></div>
 
-            <div class="action-row" style="margin-top:12px;">
+            <div class="action-row">
               <label class="field-label" style="margin:0;">ออโต้ขายอุปกรณ์:</label>
               <select id="autoSellEquipSelect" class="select-dark">
                 <option value="NONE">ไม่ขายอัตโนมัติ</option>
                 <option value="R">ขาย R</option>
                 <option value="R_SR">ขาย R และ SR</option>
-                <option value="R_SR_SSR">ขาย R, SR และ SSR</option>
               </select>
             </div>
 
@@ -292,191 +275,4 @@
             </div>
             <div class="action-row">
               <button type="button" id="equipGold1Btn" class="btn btn-ghost">Gold x1</button>
-              <button type="button" id="equipGold10Btn" class="btn btn-ghost">Gold x10</button>
-              <button type="button" id="equipGold50Btn" class="btn btn-ghost">Gold x50</button>
-              <button type="button" id="equipGold100Btn" class="btn btn-ghost">Gold x100</button>
-            </div>
-            <div id="equipResult" style="margin-top:12px;"></div>
-          </div>
-
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <div class="sys-tag">PLAYER SKILL GACHA & LOADOUT (MAX 3)</div>
-                <h3 class="card-title">สุ่มและติดตั้งสกิลตัวเรา <span id="equippedSkillCountLabel" class="card-sub">(สกิลที่ใส่อยู่: 0 / 3 ช่อง)</span></h3>
-              </div>
-              <div class="action-row">
-                <select id="autoSellSkillSelect" class="select-dark">
-                  <option value="NONE">ไม่ขายสกิลอัตโนมัติ</option>
-                  <option value="R">ขายสกิล R</option>
-                  <option value="R_SR">ขายสกิล R และ SR</option>
-                  <option value="R_SR_SSR">ขายสกิล R, SR และ SSR</option>
-                </select>
-                <button type="button" id="autoEquipSkillBtn" class="btn btn-cyan">ใส่สกิลอัตโนมัติ</button>
-              </div>
-            </div>
-
-            <div id="skillRatesList" class="rates-row"></div>
-
-            <div class="action-row">
-              <button type="button" id="summonSkill1Btn" class="btn btn-cyan">สุ่มสกิล x1</button>
-              <button type="button" id="summonSkill10Btn" class="btn btn-gold">สุ่มสกิล x10</button>
-              <button type="button" id="summonSkill50Btn" class="btn btn-cyan">สุ่มสกิล x50</button>
-              <button type="button" id="summonSkill100Btn" class="btn btn-gold">สุ่มสกิล x100</button>
-              <button type="button" id="autoPullSkillBtn" class="btn btn-ghost">AUTO ROLL (10x)</button>
-            </div>
-            <div id="skillSummonResult" style="margin-top:12px;"></div>
-            <div id="playerSkillGrid" class="cards-grid" style="margin-top:14px;"></div>
-          </div>
-        </section>
-
-        <!-- TAB 6: PLAYER & SECRET CLASS -->
-        <section id="tab-player" class="tab-panel">
-          <div class="panel-card">
-            <div class="sys-tag">PLAYER CLASS, PROGRESSION & SECRET CLASS</div>
-            <h2 class="panel-title">คลาสตัวเรา พัฒนาขั้น และคลาสลับ</h2>
-            <div id="playerClassTierLabel" class="hunter-name" style="margin-top:8px;">-</div>
-            <div id="playerEffectiveStats" class="card-sub" style="margin-top:4px;">-</div>
-
-            <div class="action-row" style="margin-top:12px;">
-              <select id="playerClassSelect" class="select-dark"></select>
-              <button type="button" id="confirmPlayerClassBtn" class="btn btn-cyan">เปลี่ยนคลาสหลัก</button>
-              <button type="button" id="advanceClassBtn" class="btn btn-gold">พัฒนาขั้นคลาส</button>
-            </div>
-            <div id="advanceClassReqLine" class="card-sub" style="margin-top:8px;">-</div>
-
-            <hr style="border:0;border-top:1px solid rgba(255,255,255,0.08);margin:16px 0;" />
-
-            <div class="sys-tag">SECRET CLASS AWAKENING</div>
-            <h3 class="card-title">คลาสลับเฉพาะสาย (โบนัสสเตตัส 1.45x)</h3>
-            <div id="secretClassCondLine" class="card-sub" style="margin:6px 0 12px;">-</div>
-            <div class="action-row">
-              <button type="button" id="unlockSecretClassBtn" class="btn btn-gold">ปลดล็อกคลาสลับ</button>
-            </div>
-          </div>
-
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <div class="sys-tag">SAVE DATA & VAULT OVERVIEW</div>
-                <h3 class="card-title">ข้อมูลผู้เล่นและการสำรองเซฟ</h3>
-              </div>
-              <div class="action-row">
-                <button type="button" id="exportSaveBtn" class="btn btn-cyan">ส่งออกไฟล์เซฟ (.json)</button>
-                <label class="btn btn-ghost" style="cursor:pointer;">
-                  <span>นำเข้าไฟล์เซฟ</span>
-                  <input type="file" id="importSaveFileInput" accept="application/json,.json" style="display:none;" />
-                </label>
-              </div>
-            </div>
-            <div id="vaultSummaryGrid" class="cards-grid"></div>
-          </div>
-        </section>
-
-        <!-- TAB 7: MISSIONS -->
-        <section id="tab-missions" class="tab-panel">
-          <div class="panel-card">
-            <div class="sys-tag">SYSTEM MISSIONS</div>
-            <h2 class="panel-title">ภารกิจฮันเตอร์</h2>
-            <div id="missionList" style="margin-top:12px;"></div>
-          </div>
-        </section>
-
-        <!-- TAB 8: SHOP -->
-        <section id="tab-shop" class="tab-panel">
-          <div class="panel-card">
-            <div class="sys-tag">SYSTEM SHOP</div>
-            <h2 class="panel-title">ร้านค้าเสบียงและไอเทม</h2>
-            <div id="shopGrid" class="cards-grid" style="margin-top:12px;"></div>
-          </div>
-        </section>
-
-        <!-- TAB 9: LOGIN REWARD -->
-        <section id="tab-login" class="tab-panel">
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <div class="sys-tag">DAILY ATTENDANCE</div>
-                <h2 class="panel-title">รางวัลล็อกอินประจำวัน</h2>
-              </div>
-              <button type="button" id="claimLoginBtn" class="btn btn-gold">รับรางวัลล็อกอินวันนี้</button>
-            </div>
-            <div id="loginRewardList" style="margin-top:12px;"></div>
-          </div>
-        </section>
-
-        <!-- TAB 10: GUILD -->
-        <section id="tab-guild" class="tab-panel">
-          <div class="panel-card">
-            <div class="sys-tag">HUNTER GUILD</div>
-            <h2 class="panel-title">ระบบกิล</h2>
-            <div id="guildStatusBox" style="margin:10px 0 14px;"></div>
-
-            <div class="action-row">
-              <input id="guildNameInput" class="input-dark" type="text" placeholder="ตั้งชื่อกิลใหม่..." style="max-width:260px;" />
-              <button type="button" id="createGuildBtn" class="btn btn-cyan">สร้างกิล</button>
-              <button type="button" id="donateGuildBtn" class="btn btn-gold">บริจาค 200G (+50 EXP)</button>
-            </div>
-
-            <h3 class="card-title" style="margin-top:18px;">รายชื่อกิลในเซิร์ฟเวอร์</h3>
-            <div id="guildList" style="margin-top:10px;"></div>
-          </div>
-        </section>
-
-        <!-- TACTICAL BATTLE STAGE -->
-        <section id="battleStage" class="battle-stage" style="display:none;">
-          <div class="battle-top">
-            <div>
-              <span class="sys-tag">LIVE BATTLE REPLAY</span>
-              <h3 id="battleTitle" class="card-title">⚔ BATTLE</h3>
-            </div>
-            <span id="battleDanger" class="rank-badge">NORMAL</span>
-          </div>
-
-          <div class="battle-controls">
-            <button type="button" id="btnPlayPause" class="btn btn-cyan">⏸ PAUSE</button>
-            <button type="button" id="btnStepForward" class="btn btn-ghost">⏭ STEP</button>
-            <button type="button" id="btnSkipEnd" class="btn btn-ghost">⏩ SKIP</button>
-            <button type="button" id="btnReplay" class="btn btn-gold">↺ REPLAY</button>
-            <div class="speed-group">
-              <button type="button" class="btn btn-ghost speed-btn active" data-speed="1">1x</button>
-              <button type="button" class="btn btn-ghost speed-btn" data-speed="2">2x</button>
-              <button type="button" class="btn btn-ghost speed-btn" data-speed="4">4x</button>
-            </div>
-          </div>
-
-          <div class="arena-sides">
-            <div>
-              <div class="side-label">ALLIED FORCES</div>
-              <div id="allySide" class="combatants-col"></div>
-            </div>
-            <div>
-              <div class="side-label">ENEMY FORCES</div>
-              <div id="enemySide" class="combatants-col"></div>
-            </div>
-          </div>
-
-          <div id="battleOutcomeBanner" style="margin-top:12px;"></div>
-          <div id="battleLog" class="battle-log"></div>
-        </section>
-      </main>
-
-      <!-- RIGHT CHAT PANEL -->
-      <aside class="chat-panel">
-        <div class="chat-head">
-          <div class="sys-tag">WORLD CHANNEL</div>
-          <h3 class="card-title">แชทฮันเตอร์</h3>
-          <div id="onlineList" class="online-list"></div>
-        </div>
-        <div id="chatBox" class="chat-box"></div>
-        <form id="chatForm" class="chat-form">
-          <input id="chatInput" class="input-dark" type="text" placeholder="พิมพ์ข้อความ..." autocomplete="off" />
-          <button type="submit" class="btn btn-cyan">ส่ง</button>
-        </form>
-      </aside>
-    </div>
-  </div>
-
-  <script src="/app.js"></script>
-</body>
-</html>
+              <button type="button" id="equipGold10Btn" class="btn btn
