@@ -1,418 +1,216 @@
 const express = require("express");
 const http = require("http");
-const { Server } = require("socket.io");
+const path = require("path");
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
+const Database = require("better-sqlite3");
 const session = require("express-session");
 const SQLiteStore = require("connect-sqlite3")(session);
-const bcrypt = require("bcryptjs");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
-const Database = require("better-sqlite3");
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
+const { Server } = require("socket.io");
 
 const app = express();
+app.set("trust proxy", 1);
+
 const server = http.createServer(app);
 const io = new Server(server);
-
-const PORT = Number(process.env.PORT || 3000);
+const PORT = process.env.PORT || 3000;
 const SESSION_SECRET =
-  process.env.SESSION_SECRET || "shadow-hunter-dev-secret-change-in-production";
+  process.env.SESSION_SECRET ||
+  "shadow-hunter-secret-" + crypto.randomBytes(24).toString("hex");
 
-fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
-const db = new Database(path.join(__dirname, "data", "game.sqlite"));
+const db = new Database(path.join(__dirname, "shadow-hunter.db"));
+db.pragma("journal_mode = WAL");
 db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE TABLE IF NOT EXISTS saves (
-    user_id INTEGER PRIMARY KEY,
-    data TEXT NOT NULL,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE TABLE IF NOT EXISTS guilds (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT UNIQUE NOT NULL,
-    leader_id INTEGER NOT NULL,
-    level INTEGER DEFAULT 1,
-    exp INTEGER DEFAULT 0
-  );
-  CREATE TABLE IF NOT EXISTS guild_members (
-    user_id INTEGER PRIMARY KEY,
-    guild_id INTEGER NOT NULL,
-    role TEXT DEFAULT 'MEMBER'
-  );
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS saves (
+  user_id INTEGER PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS guilds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  leader_id INTEGER NOT NULL,
+  level INTEGER NOT NULL DEFAULT 1,
+  exp INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS guild_members (
+  user_id INTEGER PRIMARY KEY,
+  guild_id INTEGER NOT NULL,
+  role TEXT NOT NULL DEFAULT 'MEMBER',
+  FOREIGN KEY(guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+);
 `);
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
-const VALID_CLASSES = ["นักรบ", "นักฆ่า", "แทงก์", "จอมเวท", "ฮีลเลอร์"];
-
-const CLASS_BASE_STATS = {
-  นักรบ: { hp: 230, atk: 46, def: 28, spd: 15, theme: "jinwoo" },
-  นักฆ่า: { hp: 190, atk: 56, def: 20, spd: 22, theme: "jinwoo" },
-  แทงก์: { hp: 310, atk: 36, def: 40, spd: 12, theme: "igris" },
-  จอมเวท: { hp: 185, atk: 60, def: 18, spd: 16, theme: "dragon" },
-  ฮีลเลอร์: { hp: 225, atk: 42, def: 26, spd: 17, theme: "healer_ur" }
+const RARITY_SELL_GOLD = {
+  R: 85,
+  SR: 210,
+  SSR: 520,
+  UR: 1150,
+  SECRET: 2500
 };
 
-const CLASS_TIERS = [
-  { tier: 1, title: "ขั้นที่ 1 · ผู้ปลุกพลัง (Awakened)", reqLv: 1, costGold: 0, costShard: 0, costCore: 0, mult: 1.0 },
-  { tier: 2, title: "ขั้นที่ 2 · อัศวินเงา (Shadow Knight)", reqLv: 5, costGold: 1200, costShard: 3, costCore: 1, mult: 1.25 },
-  { tier: 3, title: "ขั้นที่ 3 · จอมทัพเงา (Shadow Marshal)", reqLv: 12, costGold: 3000, costShard: 6, costCore: 2, mult: 1.55 },
-  { tier: 4, title: "ขั้นที่ 4 · ราชันเงา (Shadow Monarch)", reqLv: 20, costGold: 6500, costShard: 10, costCore: 4, mult: 1.9 }
-];
-
-const SECRET_CLASSES = {
-  นักรบ: {
-    id: "secret_blood_sovereign",
-    name: "จอมทัพราชันโลหิต (Blood Sovereign)",
-    reqLv: 15,
-    costGold: 4500,
-    costShard: 12,
-    costCore: 5,
-    statMult: 1.45,
-    theme: "igris",
-    condText: "เคลียร์เกต >= 8 ครั้ง · เลเวล >= 15 · 4,500G · เศษเงา 12 · แกนผลึก 5",
-    checkReq(s) {
-      return (s.gatesCleared || 0) >= 8;
-    }
-  },
-  นักฆ่า: {
-    id: "secret_shadow_sovereign",
-    name: "ราชันแห่งเงามืด (Shadow Sovereign)",
-    reqLv: 15,
-    costGold: 4500,
-    costShard: 12,
-    costCore: 5,
-    statMult: 1.45,
-    theme: "jinwoo",
-    condText: "มีสกิลตัวเราในคลัง >= 6 ชิ้น · เลเวล >= 15 · 4,500G · เศษเงา 12 · แกนผลึก 5",
-    checkReq(s) {
-      return (s.skillInventory || []).length >= 6;
-    }
-  },
-  แทงก์: {
-    id: "secret_immortal_aegis",
-    name: "ปราการเหล็กนิรันดร์ (Immortal Aegis)",
-    reqLv: 15,
-    costGold: 4500,
-    costShard: 12,
-    costCore: 5,
-    statMult: 1.45,
-    theme: "igris",
-    condText: "ไต่หอคอยถึงชั้นที่ >= 15 · เลเวล >= 15 · 4,500G · เศษเงา 12 · แกนผลึก 5",
-    checkReq(s) {
-      return (s.towerFloor || 1) >= 15;
-    }
-  },
-  จอมเวท: {
-    id: "secret_abyss_archmage",
-    name: "มหาจอมเวทมิติมืด (Abyss Archmage)",
-    reqLv: 15,
-    costGold: 4500,
-    costShard: 12,
-    costCore: 5,
-    statMult: 1.45,
-    theme: "dragon",
-    condText: "ชนะ Arena PvP >= 6 ครั้ง · เลเวล >= 15 · 4,500G · เศษเงา 12 · แกนผลึก 5",
-    checkReq(s) {
-      return (s.arenaWins || 0) >= 6;
-    }
-  },
-  ฮีลเลอร์: {
-    id: "secret_seraphic_monarch",
-    name: "นักบุญราชันแสงศักดิ์สิทธิ์ (Seraphic Monarch)",
-    reqLv: 15,
-    costGold: 4500,
-    costShard: 12,
-    costCore: 5,
-    statMult: 1.45,
-    theme: "healer_ur",
-    condText: "เคลียร์สตอรี่ >= 4 บท · เลเวล >= 15 · 4,500G · เศษเงา 12 · แกนผลึก 5",
-    checkReq(s) {
-      return (s.storyCleared || 0) >= 4;
-    }
-  }
+const EQUIP_SELL_GOLD = {
+  R: 75,
+  SR: 190,
+  SSR: 480,
+  UR: 1100
 };
-
-const CLASS_SKILLS = {
-  นักรบ: [
-    { name: "Slash Strike", type: "single", mult: 1.28, desc: "ฟันเป้าหมายเดี่ยว 128% ATK" },
-    { name: "Battle Roar", type: "buff_atk", mult: 1.25, desc: "คำรามเพิ่ม ATK ตัวเอง 25%" },
-    { name: "Earth Shatter", type: "aoe", mult: 0.92, desc: "โจมตีศัตรูทั้งหมด 92% ATK" }
-  ],
-  นักฆ่า: [
-    { name: "Shadow Dagger", type: "single", mult: 1.35, critBonus: 0.2, desc: "แทงเร็วแรง คริสูง 135% ATK" },
-    { name: "Vitality Drain", type: "lifesteal", mult: 1.25, desc: "โจมตีและดูดเลือด 30% ของดาเมจ" },
-    { name: "Phantom Flurry", type: "aoe", mult: 0.95, desc: "โจมตีหมู่ 95% ATK" }
-  ],
-  แทงก์: [
-    { name: "Iron Bastion", type: "shield", mult: 0.3, desc: "สร้างโล่ป้องกันให้ตัวเอง 30% ของ Max HP" },
-    { name: "Aegis Slam", type: "def_dmg", mult: 1.65, desc: "โจมตีตามค่า DEF 165%" },
-    { name: "Taunt Crush", type: "debuff_dmg", mult: 1.15, desc: "ลด DEF เป้าหมาย 25% และโจมตี 115% ATK" }
-  ],
-  จอมเวท: [
-    { name: "Arcane Bolt", type: "single", mult: 1.4, desc: "ยิงเวทใส่เป้าหมายเดี่ยว 140% ATK" },
-    { name: "Abyss Meteor", type: "aoe", mult: 1.05, desc: "เรียกอุกกาบาตโจมตีหมู่ 105% ATK" },
-    { name: "Mana Nova", type: "aoe", mult: 1.15, desc: "ระเบิดมานาใส่ศัตรูทั้งหมด 115% ATK" }
-  ],
-  ฮีลเลอร์: [
-    { name: "Sacred Mend", type: "heal_low", mult: 1.35, desc: "ฟื้นฟู HP ให้พันธมิตรที่เลือดน้อยที่สุด 135% ATK" },
-    { name: "Divine Blessing", type: "heal_all", mult: 0.92, desc: "ฟื้นฟู HP ทั้งทีม 92% ATK" },
-    { name: "Aegis Ward", type: "shield_all", mult: 0.85, desc: "สร้างโล่ให้พันธมิตรทั้งหมด 85% ATK" }
-  ]
-};
-
-const PLAYER_SKILL_POOL = [
-  { tplId: "ps_r_1", rarity: "R", name: "Shadow Pulse", type: "single", mult: 1.3, desc: "ปล่อยคลื่นเงาโจมตีเดี่ยว 130% ATK" },
-  { tplId: "ps_r_2", rarity: "R", name: "Quick Guard", type: "shield", mult: 0.24, desc: "สร้างโล่ให้ตัวเอง 24% Max HP" },
-  { tplId: "ps_r_3", rarity: "R", name: "Minor Mend", type: "heal_low", mult: 1.25, desc: "ฮีลพันธมิตรเลือดน้อยสุด 125% ATK" },
-  { tplId: "ps_sr_1", rarity: "SR", name: "Dagger Rush", type: "lifesteal", mult: 1.45, desc: "พุ่งโจมตี 145% ATK และดูดเลือด 30%" },
-  { tplId: "ps_sr_2", rarity: "SR", name: "Monarch Rally", type: "heal_all", mult: 1.05, desc: "ฟื้นฟู HP ให้ทีมทั้งหมด 105% ATK" },
-  { tplId: "ps_sr_3", rarity: "SR", name: "Void Cleave", type: "aoe", mult: 1.12, desc: "ฟาดคลื่นเงาโจมตีหมู่ 112% ATK" },
-  { tplId: "ps_ssr_1", rarity: "SSR", name: "Ruler's Judgment", type: "aoe", mult: 1.32, desc: "พลังอำนาจผู้ปกครองโจมตีหมู่ 132% ATK" },
-  { tplId: "ps_ssr_2", rarity: "SSR", name: "Sovereign Aegis", type: "shield_all", mult: 1.15, desc: "สร้างโล่ให้ทั้งทีม 115% ATK" },
-  { tplId: "ps_ur_1", rarity: "UR", name: "Monarch's Domain", type: "aoe", mult: 1.6, critBonus: 0.25, desc: "อาณาจักรราชันเงา โจมตีหมู่ 160% ATK (+25% คริ)" },
-  { tplId: "ps_ur_2", rarity: "UR", name: "Arise Rebirth", type: "heal_all", mult: 1.45, desc: "ฟื้นฟู HP ทั้งทีมอย่างมหาศาล 145% ATK" }
-];
-
-const CHARACTER_POOL = [
-  { charId: "e_rank_hunter", name: "ฮันเตอร์แรงก์ E", rarity: "R", role: "นักรบ", theme: "hunter_e", stats: { hp: 135, atk: 25, def: 15, spd: 12 }, passive: { name: "Survival Instinct", desc: "ลดดาเมจที่ได้รับครั้งแรก 35%" } },
-  { charId: "d_rank_healer", name: "ฮีลเลอร์แรงก์ D", rarity: "R", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 125, atk: 24, def: 13, spd: 13 }, passive: { name: "First Aid", desc: "ฮีลแรงขึ้น 20% เมื่อเป้าหมาย HP ต่ำกว่า 40%" } },
-  { charId: "goblin_scout", name: "ก๊อบลินสอดแนม", rarity: "R", role: "นักฆ่า", theme: "goblin", stats: { hp: 115, atk: 28, def: 11, spd: 18 }, passive: { name: "Ambush", desc: "เพิ่มโอกาสคริติคอล +15%" } },
-  { charId: "tank_bear", name: "หมีเกราะหิน", rarity: "R", role: "แทงก์", theme: "bear", stats: { hp: 170, atk: 22, def: 22, spd: 9 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจกลับ 20% เมื่อถูกโจมตี" } },
-  { charId: "kim_sangshik", name: "คิม ซังชิก", rarity: "SR", role: "แทงก์", theme: "hunter_e", stats: { hp: 195, atk: 34, def: 28, spd: 12 }, passive: { name: "Veteran Shield", desc: "เริ่มการต่อสู้พร้อมโล่ 35 หน่วย" } },
-  { charId: "lee_joohee", name: "อี จูฮี", rarity: "SR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 165, atk: 36, def: 19, spd: 15 }, passive: { name: "Gentle Cure", desc: "เพิ่มพลังฮีลพื้นฐาน +25%" } },
-  { charId: "shadow_infantry", name: "ทหารเงาพลเดินเท้า", rarity: "SR", role: "นักฆ่า", theme: "shadow", stats: { hp: 160, atk: 42, def: 17, spd: 19 }, passive: { name: "Shadow Loyalty", desc: "เพิ่มดาเมจ +20% เมื่อ HP ต่ำกว่า 50%" } },
-  { charId: "hwang_dongsuk", name: "ฮวัง ดงซอก", rarity: "SR", role: "นักรบ", theme: "brute", stats: { hp: 210, atk: 44, def: 25, spd: 13 }, passive: { name: "Brute Force", desc: "โจมตีแรงขึ้น 20% ใส่เป้าหมายที่ HP ไม่เต็ม" } },
-  { charId: "cha_haein", name: "ชา แฮอิน", rarity: "SSR", role: "นักฆ่า", theme: "cha", stats: { hp: 235, atk: 64, def: 28, spd: 24 }, passive: { name: "Sword Dance", desc: "เมื่อติดคริติคอล จะลด DEF เป้าหมายลง 25%" } },
-  { charId: "igris", name: "เบลด อิกริส", rarity: "SSR", role: "นักรบ", theme: "igris", stats: { hp: 260, atk: 60, def: 34, spd: 20 }, passive: { name: "Crimson Oath", desc: "เพิ่มดาเมจ +35% ใส่ศัตรูที่ HP ต่ำกว่า 50%" } },
-  { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 230, atk: 54, def: 27, spd: 18 }, passive: { name: "Saint's Grace", desc: "ทุกครั้งที่ฮีลพวกพ้อง จะฟื้นฟู HP ตัวเอง 25% ของยอดฮีล" } },
-  { charId: "shadow_knight", name: "อัศวินเงาชั้นสูง", rarity: "SSR", role: "แทงก์", theme: "shadow", stats: { hp: 300, atk: 50, def: 42, spd: 14 }, passive: { name: "Abyssal Armor", desc: "ลดดาเมจกายภาพที่ได้รับลง 15%" } },
-  { charId: "sung_jinwoo_awakened", name: "ซอง จินอู (ผู้ถูกเลือก)", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 330, atk: 88, def: 40, spd: 26 }, passive: { name: "Monarch's Fang", desc: "ดูดเลือด 15% ของดาเมจที่ทำได้ทุกการโจมตี" } },
-  { charId: "beru", name: "เบรู (ราชามด)", rarity: "UR", role: "นักฆ่า", theme: "beru", stats: { hp: 320, atk: 92, def: 38, spd: 28 }, passive: { name: "Predator Instinct", desc: "ดูดเลือด 20% และโจมตีรวดเร็วต่อเนื่อง" } },
-  { charId: "min_byunggu_ur", name: "มิน บยองกู (นักบุญสูงสุด)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 310, atk: 78, def: 38, spd: 21 }, passive: { name: "Sanctuary of Light", desc: "ฟื้นฟู HP พันธมิตรทั้งหมดทุกต้นเทิร์น +28 HP" } },
-  { charId: "secret_jinwoo_monarch", name: "ซอง จินอู · ราชันแห่งความตาย", rarity: "SECRET", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 410, atk: 118, def: 52, spd: 32 }, passive: { name: "Sovereign of Death", desc: "คริแรงขึ้น +20% คริทวีคูณ 1.7x และดูดเลือด 25%" } },
-  { charId: "secret_bellion", name: "เบลเลียน · จอมทัพปีกเงิน", rarity: "SECRET", role: "นักรบ", theme: "igris", stats: { hp: 430, atk: 112, def: 56, spd: 28 }, passive: { name: "Marshal's Wings", desc: "ลดดาเมจที่ได้รับ 20% และดูดเลือด 20%" } },
-  { charId: "secret_architect", name: "สถาปนิกแห่งวิหารคาร์เทนอน", rarity: "SECRET", role: "จอมเวท", theme: "shadow", stats: { hp: 380, atk: 122, def: 46, spd: 27 }, passive: { name: "Law of the System", desc: "ลด DEF ศัตรูทั้งหมดในสนามลง 22% ตั้งแต่เริ่มฉาก" } },
-  { charId: "antares", name: "อันทาเรส · ราชามังกรแห่งการทำลายล้าง", rarity: "UR", role: "จอมเวท", theme: "dragon", stats: { hp: 370, atk: 105, def: 44, spd: 24 }, passive: { name: "Breath of Destruction", desc: "เผาผลาญแนวหน้าศัตรู ลด DEF เป้าหมาย 22%" } }
-];
-
-const EQUIP_TEMPLATES = [
-  { tplId: "eq_r_w1", slot: "weapon", rarity: "R", name: "ดาบเหล็กกล้าฮันเตอร์", stats: { atk: 16, def: 0, hp: 10 } },
-  { tplId: "eq_r_a1", slot: "armor", rarity: "R", name: "เสื้อเกราะหนังอสูร", stats: { atk: 0, def: 15, hp: 45 } },
-  { tplId: "eq_r_c1", slot: "accessory", rarity: "R", name: "แหวนผลึกมานาขั้นต้น", stats: { atk: 8, def: 6, hp: 25 } },
-  { tplId: "eq_sr_w1", slot: "weapon", rarity: "SR", name: "มีดสั้นเงาคมกริบ", stats: { atk: 32, def: 4, hp: 20 } },
-  { tplId: "eq_sr_a1", slot: "armor", rarity: "SR", name: "เกราะโลหะดำเกต B", stats: { atk: 4, def: 28, hp: 90 } },
-  { tplId: "eq_sr_c1", slot: "accessory", rarity: "SR", name: "จี้หินวิญญาณนักล่า", stats: { atk: 16, def: 12, hp: 55 } },
-  { tplId: "eq_ssr_w1", slot: "weapon", rarity: "SSR", name: "ดาบอัศวินโลหิตอิกริส", stats: { atk: 58, def: 8, hp: 45 } },
-  { tplId: "eq_ssr_a1", slot: "armor", rarity: "SSR", name: "เกราะราชันเงาระดับสูง", stats: { atk: 10, def: 48, hp: 165 } },
-  { tplId: "eq_ssr_c1", slot: "accessory", rarity: "SSR", name: "ต่างหูราชันแห่งเงา", stats: { atk: 30, def: 22, hp: 100 } },
-  { tplId: "eq_ur_w1", slot: "weapon", rarity: "UR", name: "กริชแห่งราชันผู้พิชิต", stats: { atk: 96, def: 16, hp: 90 } },
-  { tplId: "eq_ur_a1", slot: "armor", rarity: "UR", name: "เกราะมังกรเพลิงนิรันดร์", stats: { atk: 18, def: 80, hp: 280 } },
-  { tplId: "eq_ur_c1", slot: "accessory", rarity: "UR", name: "ตราประทับราชันเงาแท้จริง", stats: { atk: 52, def: 40, hp: 180 } }
-];
 
 const POTION_CATALOG = [
-  { itemId: "potion_exp_sm", name: "โพชั่นเลเวลเล็ก", lvGain: 1, desc: "เพิ่มเลเวลฮันเตอร์ +1 ทันที" },
-  { itemId: "potion_exp_lg", name: "โพชั่นเลเวลใหญ่", lvGain: 3, desc: "เพิ่มเลเวลฮันเตอร์ +3 ทันที" }
+  { itemId: "potion_exp_sm", name: "โพชั่นฝึกฝนขนาดเล็ก", desc: "เพิ่มเลเวลฮันเตอร์ +1 Lv ทันที", lvGain: 1, sellGold: 60 },
+  { itemId: "potion_exp_lg", name: "โพชั่นฝึกฝนขนาดใหญ่", desc: "เพิ่มเลเวลฮันเตอร์ +3 Lv ทันที", lvGain: 3, sellGold: 165 }
 ];
 
 const MATERIAL_CATALOG = [
-  { itemId: "mat_shadow_shard", name: "เศษเงาบริสุทธิ์", goldValue: 120, desc: "ใช้ตีบวกอุปกรณ์ พัฒนาคลาส หรือแปรรูปเป็น 120 Gold" },
-  { itemId: "mat_mana_core", name: "แกนผลึกมานา", goldValue: 260, desc: "ใช้กันแตกตีบวก +6 ขึ้นไป พัฒนาคลาส หรือแปรรูปเป็น 260 Gold" }
+  { itemId: "mat_shadow_shard", name: "เศษเงาบริสุทธิ์", desc: "วัตถุดิบจากมิติเงา แปรรูปเป็น 120 Gold ได้", goldValue: 120 },
+  { itemId: "mat_mana_core", name: "แกนผลึกมานา", desc: "วัตถุดิบหายาก แปรรูปเป็น 280 Gold ได้", goldValue: 280 }
 ];
 
-const RARITY_SELL_GOLD = { R: 85, SR: 210, SSR: 520, UR: 1150, SECRET: 2500 };
-const EQUIP_SELL_GOLD = { R: 75, SR: 190, SSR: 480, UR: 1100 };
-const SKILL_SELL_GOLD = { R: 65, SR: 175, SSR: 450, UR: 1050 };
-const RARITY_ORDER = { R: 1, SR: 2, SSR: 3, UR: 4, SECRET: 5 };
+const CLASS_SKILLS = {
+  "นักรบ": [
+    { id: "cleave", name: "Cleave", type: "damage", mult: 1.4, desc: "ฟันรุนแรง 140% ATK" },
+    { id: "armor_break", name: "Armor Break", type: "debuff_dmg", mult: 1.2, desc: "ดาเมจ 120% และลด DEF เป้าหมาย 25%" },
+    { id: "mutilate", name: "Mutilate", type: "damage", mult: 1.5, desc: "ฟันต่อเนื่อง 150% ATK" },
+    { id: "battle_cry", name: "Battle Cry", type: "buff_atk", mult: 0.25, desc: "เพิ่ม ATK ตนเอง 25%" }
+  ],
+  "นักฆ่า": [
+    { id: "vital_strike", name: "Vital Strike", type: "crit_dmg", mult: 1.45, critBonus: 0.45, desc: "ดาเมจ 145% โอกาสคริสูง" },
+    { id: "shadow_step", name: "Shadow Step", type: "damage", mult: 1.35, desc: "พุ่งแทง 135% ATK" },
+    { id: "bloodlust", name: "Bloodlust", type: "lifesteal", mult: 1.3, desc: "ดาเมจ 130% ดูดเลือด 30%" },
+    { id: "ambush", name: "Ambush", type: "crit_dmg", mult: 1.6, critBonus: 0.3, desc: "ลอบโจมตี 160% ATK" }
+  ],
+  "แทงก์": [
+    { id: "shield_bash", name: "Shield Bash", type: "def_dmg", mult: 1.55, desc: "ดาเมจ 155% จาก DEF" },
+    { id: "iron_wall", name: "Iron Wall", type: "shield", mult: 0.32, desc: "สร้างโล่ 32% HP สูงสุด" },
+    { id: "taunt", name: "Taunt", type: "shield", mult: 0.24, desc: "สร้างโล่ 24% HP" },
+    { id: "heavy_slam", name: "Heavy Slam", type: "damage", mult: 1.2, desc: "ทุบเป้าหมาย 120% ATK" }
+  ],
+  "จอมเวท": [
+    { id: "dragon_flame", name: "Dragon Flame", type: "aoe", mult: 1.1, desc: "โจมตีศัตรูทั้งหมด 110% ATK" },
+    { id: "mana_drain", name: "Mana Drain", type: "lifesteal", mult: 1.25, desc: "ดาเมจเวท 125% ดูดเลือด 35%" },
+    { id: "gravity_prison", name: "Gravity Prison", type: "debuff_dmg", mult: 1.2, desc: "ดาเมจเวท 120% ลด DEF เป้าหมาย" },
+    { id: "arcane_blast", name: "Arcane Blast", type: "damage", mult: 1.55, desc: "ยิงอาคมเดี่ยว 155% ATK" }
+  ],
+  "ฮีลเลอร์": [
+    { id: "healing_touch", name: "Healing Touch", type: "heal_single", mult: 1.45, desc: "ฮีลเพื่อน HP น้อยสุด 145% ATK" },
+    { id: "group_blessing", name: "Group Blessing", type: "heal_all", mult: 0.8, desc: "ฮีลทั้งทีม 80% ATK" },
+    { id: "purify_shield", name: "Purify & Shield", type: "shield_all", mult: 0.28, desc: "มอบโล่ให้ทั้งทีม 28% ATK" },
+    { id: "vital_surge", name: "Vital Surge", type: "heal_single", mult: 1.8, desc: "ฮีลฉุกเฉิน 180% ATK" }
+  ]
+};
+
+const CHARACTER_POOL = [
+  { charId: "shadow_infantry", name: "ทหารเงา", rarity: "R", role: "นักรบ", theme: "shadow", stats: { hp: 125, atk: 26, def: 14, spd: 12 }, passive: { name: "Endless March", desc: "HP < 50% ดาเมจ +20%" } },
+  { charId: "e_rank_hunter", name: "ฮันเตอร์แรงก์ E", rarity: "R", role: "แทงก์", theme: "hunter_e", stats: { hp: 145, atk: 21, def: 18, spd: 10 }, passive: { name: "Survival Instinct", desc: "ลดดาเมจแรก 35%" } },
+  { charId: "goblin_scout", name: "กอบลินสอดแนม", rarity: "R", role: "นักฆ่า", theme: "goblin", stats: { hp: 110, atk: 28, def: 11, spd: 16 }, passive: { name: "Hit and Run", desc: "โอกาสคริติคอล +15%" } },
+  { charId: "d_rank_healer", name: "ฮันเตอร์ฮีลแรงก์ D", rarity: "R", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 130, atk: 24, def: 15, spd: 12 }, passive: { name: "Field Aid", desc: "ฮีลเป้า HP < 40% แรงขึ้น 20%" } },
+  { charId: "kim_sangshik", name: "คิม ซังชิก", rarity: "SR", role: "แทงก์", theme: "hunter_e", stats: { hp: 200, atk: 35, def: 27, spd: 13 }, passive: { name: "Veteran's Resolve", desc: "เริ่มเกมมีโล่ 35 หน่วย" } },
+  { charId: "hwang_dongsuk", name: "ฮวัง ดงซอก", rarity: "SR", role: "นักรบ", theme: "brute", stats: { hp: 210, atk: 44, def: 23, spd: 11 }, passive: { name: "Ruthless", desc: "ตีเป้าไม่เต็ม HP แรงขึ้น 20%" } },
+  { charId: "shadow_knight", name: "อัศวินเงา", rarity: "SR", role: "นักรบ", theme: "shadow", stats: { hp: 195, atk: 42, def: 28, spd: 14 }, passive: { name: "Shadow Armor", desc: "รับดาเมจน้อยลง 15%" } },
+  { charId: "lee_joohee", name: "อี จูฮี", rarity: "SR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 185, atk: 38, def: 23, spd: 15 }, passive: { name: "Cautious Healer", desc: "พลังฮีล +25%" } },
+  { charId: "cha_haein", name: "ชา แฮอิน", rarity: "SSR", role: "นักฆ่า", theme: "cha", stats: { hp: 255, atk: 68, def: 32, spd: 24 }, passive: { name: "Sword Dancer", desc: "คริติคอลเจาะเกราะ 25%" } },
+  { charId: "igris", name: "อิกริส", rarity: "SSR", role: "นักรบ", theme: "igris", stats: { hp: 275, atk: 70, def: 38, spd: 21 }, passive: { name: "Knight's Honor", desc: "ตีเป้า HP < 50% แรงขึ้น 35%" } },
+  { charId: "beru", name: "เบลลอน", rarity: "SSR", role: "นักฆ่า", theme: "beru", stats: { hp: 265, atk: 74, def: 34, spd: 25 }, passive: { name: "Predator", desc: "ดูดเลือด 20% ทุกโจมตี" } },
+  { charId: "tank_bear", name: "แทงค์", rarity: "SSR", role: "แทงก์", theme: "bear", stats: { hp: 340, atk: 50, def: 54, spd: 14 }, passive: { name: "Unbreakable Hide", desc: "สะท้อนดาเมจ 20%" } },
+  { charId: "min_byunggu", name: "มิน บยองกู", rarity: "SSR", role: "ฮีลเลอร์", theme: "healer", stats: { hp: 260, atk: 58, def: 36, spd: 22 }, passive: { name: "Saint's Grace", desc: "ฮีลเพื่อนแล้วฮีลตัวเอง 25%" } },
+  { charId: "sung_jinwoo_awakened", name: "ซอง จินอู (ผู้เล่น)", rarity: "UR", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 400, atk: 100, def: 58, spd: 28 }, passive: { name: "System Awakening", desc: "ดูดเลือด 15% ทุกการโจมตี" } },
+  { charId: "antares", name: "อันทเรส", rarity: "UR", role: "จอมเวท", theme: "dragon", stats: { hp: 420, atk: 106, def: 54, spd: 23 }, passive: { name: "Dragon's Fear", desc: "ลด DEF ศัตรู 20% ตั้งแต่ต้น" } },
+  { charId: "min_byunggu_ur", name: "มิน บยองกู (ร่างเต็มพลัง)", rarity: "UR", role: "ฮีลเลอร์", theme: "healer_ur", stats: { hp: 380, atk: 88, def: 54, spd: 25 }, passive: { name: "Sanctuary of Light", desc: "ฮีลทั้งทีม 28 HP ทุกเทิร์น" } },
+  { charId: "secret_jinwoo_monarch", name: "ซอง จินอู (ราชันแห่งเงา)", rarity: "SECRET", role: "นักฆ่า", theme: "jinwoo", stats: { hp: 500, atk: 132, def: 74, spd: 32 }, passive: { name: "Shadow Monarch's Authority", desc: "ดูดเลือด 25% และโจมตีคริติคอลแรงขึ้น" } },
+  { charId: "secret_architect", name: "สถาปนิกแห่งวิหาร", rarity: "SECRET", role: "จอมเวท", theme: "dragon", stats: { hp: 480, atk: 138, def: 70, spd: 29 }, passive: { name: "Trial of the Architect", desc: "ลด DEF ศัตรู 25% และเวททรงพลัง" } },
+  { charId: "secret_bellion", name: "เบลลอน (จอมพลเงาสูงสุด)", rarity: "SECRET", role: "นักรบ", theme: "beru", stats: { hp: 520, atk: 128, def: 80, spd: 30 }, passive: { name: "Marshal of Shadows", desc: "ดูดเลือด 20% และต้านทานดาเมจสูง" } }
+];
+
+const EQUIP_TEMPLATES = [
+  { tplId: "kasaka_fang", name: "เขี้ยวพิษคาซาก้า", slot: "weapon", rarity: "R", stats: { hp: 15, atk: 16, def: 3 } },
+  { tplId: "steel_plate", name: "เกราะเหล็กฮันเตอร์", slot: "armor", rarity: "R", stats: { hp: 55, atk: 3, def: 14 } },
+  { tplId: "baruka_dagger", name: "กริชบารุก้า", slot: "weapon", rarity: "SR", stats: { hp: 25, atk: 32, def: 6 } },
+  { tplId: "red_gate_mail", name: "ชุดเกราะเรดเกต", slot: "armor", rarity: "SR", stats: { hp: 100, atk: 8, def: 26 } },
+  { tplId: "knight_killer", name: "ดาบปราบอัศวิน", slot: "weapon", rarity: "SSR", stats: { hp: 50, atk: 60, def: 12 } },
+  { tplId: "shadow_vest", name: "เสื้อคลุมเงาพิทักษ์", slot: "armor", rarity: "SSR", stats: { hp: 170, atk: 15, def: 44 } },
+  { tplId: "demon_king_dagger", name: "กริชราชันอสูร", slot: "weapon", rarity: "UR", stats: { hp: 90, atk: 98, def: 22 } },
+  { tplId: "monarch_aegis", name: "เกราะราชันแห่งเงา", slot: "armor", rarity: "UR", stats: { hp: 265, atk: 26, def: 70 } }
+];
 
 const GATE_TIERS = [
-  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำอสูรเริ่มต้นระดับต้น", danger: "NORMAL-HARD", mult: 1.0, recPower: 170, goldBase: 140, expBase: 35, gemBase: 6 },
-  { rank: "E", title: "E-Rank Gate #2", subtitle: "เหมืองร้างที่มีฝูงก๊อบลิน", danger: "HARD", mult: 1.25, recPower: 220, goldBase: 180, expBase: 45, gemBase: 8 },
-  { rank: "D", title: "D-Rank Gate #1", subtitle: "ซากวิหารโบราณชื้นแฉะ", danger: "HARD", mult: 1.55, recPower: 280, goldBase: 230, expBase: 58, gemBase: 10 },
-  { rank: "D", title: "D-Rank Gate #2", subtitle: "ป่าอสูรเงาพราย", danger: "VERY HARD", mult: 1.9, recPower: 350, goldBase: 290, expBase: 72, gemBase: 12 },
-  { rank: "C", title: "C-Rank Gate #1", subtitle: "สุสานนักรบต้องคำสาป", danger: "VERY HARD", mult: 2.35, recPower: 440, goldBase: 360, expBase: 88, gemBase: 15 },
-  { rank: "C", title: "C-Rank Gate #2", subtitle: "หุบเขาหินผาคำราม", danger: "LETHAL", mult: 2.85, recPower: 550, goldBase: 440, expBase: 105, gemBase: 18 },
-  { rank: "B", title: "B-Rank Gate #1", subtitle: "ป้อมปราการอสูรเกราะเหล็ก", danger: "LETHAL", mult: 3.45, recPower: 680, goldBase: 540, expBase: 125, gemBase: 22 },
-  { rank: "B", title: "B-Rank Gate #2", subtitle: "ทุ่งหมอกโลหิตไร้แสง", danger: "EXTREME", mult: 4.15, recPower: 830, goldBase: 650, expBase: 150, gemBase: 26 },
-  { rank: "A", title: "A-Rank Gate #1", subtitle: "นครร้างแห่งอสูรชั้นสูง", danger: "EXTREME", mult: 5.0, recPower: 1020, goldBase: 790, expBase: 180, gemBase: 32 },
-  { rank: "A", title: "A-Rank Gate #2", subtitle: "หอคอยผลึกทมิฬ", danger: "NIGHTMARE", mult: 6.0, recPower: 1250, goldBase: 950, expBase: 215, gemBase: 38 },
-  { rank: "S", title: "S-Rank Gate #1", subtitle: "เกาะเชจู · รังราชามด", danger: "NIGHTMARE", mult: 7.2, recPower: 1520, goldBase: 1150, expBase: 255, gemBase: 46 },
-  { rank: "S", title: "S-Rank Gate #2", subtitle: "รอยแยกมิติแห่งราชัน", danger: "ABYSSAL", mult: 8.6, recPower: 1850, goldBase: 1400, expBase: 300, gemBase: 55 },
-  { rank: "SS", title: "SS-Rank Gate #1", subtitle: "บัลลังก์เงาแห่งความตาย", danger: "MONARCH", mult: 10.2, recPower: 2250, goldBase: 1700, expBase: 350, gemBase: 65 },
-  { rank: "SSS", title: "SSS-Rank Gate #1", subtitle: "จุดสิ้นสุดแห่งมิติมังกร", danger: "TRUE MONARCH", mult: 12.2, recPower: 2750, goldBase: 2100, expBase: 420, gemBase: 80 }
+  { rank: "E", title: "E-Rank Gate #1", subtitle: "ถ้ำกอบลินชายป่า", danger: "TIER 1 · NORMAL-HARD", recPower: 170, mult: 1.15, goldBase: 175, expBase: 45, gemBase: 6 },
+  { rank: "E+", title: "E-Rank Gate #2", subtitle: "เหมืองแร่ร้าง", danger: "TIER 2 · NORMAL-HARD", recPower: 270, mult: 1.45, goldBase: 235, expBase: 60, gemBase: 7 },
+  { rank: "D", title: "D-Rank Gate #3", subtitle: "สุสานโบราณ", danger: "TIER 3 · HARD", recPower: 420, mult: 1.82, goldBase: 320, expBase: 80, gemBase: 9 },
+  { rank: "D+", title: "D-Rank Gate #4", subtitle: "ป่าหมาป่าเขี้ยวเงิน", danger: "TIER 4 · HARD", recPower: 610, mult: 2.25, goldBase: 420, expBase: 102, gemBase: 11 },
+  { rank: "C", title: "C-Rank Gate #5", subtitle: "รังอสูรเงา", danger: "TIER 5 · VERY HARD", recPower: 870, mult: 2.8, goldBase: 540, expBase: 130, gemBase: 13 },
+  { rank: "C+", title: "C-Rank Gate #6", subtitle: "หุบเขาหินผาอสูร", danger: "TIER 6 · VERY HARD", recPower: 1120, mult: 3.28, goldBase: 650, expBase: 155, gemBase: 15 },
+  { rank: "B", title: "B-Rank Gate #7", subtitle: "ป้อมอัศวินมืด", danger: "TIER 7 · BRUTAL", recPower: 1430, mult: 3.85, goldBase: 790, expBase: 185, gemBase: 18 },
+  { rank: "B+", title: "B-Rank Gate #8", subtitle: "วิหารต้องสาป", danger: "TIER 8 · BRUTAL", recPower: 1800, mult: 4.48, goldBase: 970, expBase: 225, gemBase: 21 },
+  { rank: "A", title: "A-Rank Gate #9", subtitle: "หุบเหวมังกรเพลิง", danger: "TIER 9 · LETHAL", recPower: 2280, mult: 5.2, goldBase: 1200, expBase: 275, gemBase: 25 },
+  { rank: "A+", title: "A-Rank Gate #10", subtitle: "ปราสาทเงาโลหิต", danger: "TIER 10 · LETHAL", recPower: 2800, mult: 6.0, goldBase: 1450, expBase: 325, gemBase: 29 },
+  { rank: "S", title: "S-Rank / Red Gate #11", subtitle: "เกาะเจจู & มดยักษ์", danger: "TIER 11 · RED GATE", recPower: 3380, mult: 6.9, goldBase: 1750, expBase: 385, gemBase: 34 },
+  { rank: "S+", title: "S-Rank Gate #12", subtitle: "เขตแดนมิติแตก", danger: "TIER 12 · RED GATE", recPower: 4050, mult: 7.9, goldBase: 2100, expBase: 455, gemBase: 40 },
+  { rank: "SS", title: "SS-Rank Gate #13", subtitle: "หอคอยราชันอสูร", danger: "TIER 13 · APOCALYPSE", recPower: 4800, mult: 9.0, goldBase: 2500, expBase: 530, gemBase: 47 },
+  { rank: "SSS", title: "SSS-Rank Monarch Gate #14", subtitle: "มิติราชันมังกร", danger: "TIER 14 · APOCALYPSE", recPower: 5600, mult: 10.25, goldBase: 3000, expBase: 620, gemBase: 55 }
 ];
 
 const STORY_CHAPTERS = [
-  { chapter: "บทที่ 1", title: "วิหารคู่ขนานคาร์เทนอน", subtitle: "เผชิญหน้ารูปปั้นเทพผู้พิพากษาครั้งแรก", danger: "STORY · PERMADEATH", mult: 1.35, recPower: 220, enemyLabel: "ผู้พิทักษ์วิหาร", goldBase: 220, expBase: 55, gemBase: 12 },
-  { chapter: "บทที่ 2", title: "ดันเจี้ยนลับ & การตื่นของระบบ", subtitle: "ก้าวข้ามขีดจำกัดของฮันเตอร์แรงก์ E", danger: "STORY · PERMADEATH", mult: 2.1, recPower: 400, enemyLabel: "อสูรเงาแห่งระบบ", goldBase: 340, expBase: 85, gemBase: 18 },
-  { chapter: "บทที่ 3", title: "บททดสอบเปลี่ยนคลาส · อัศวินโลหิต", subtitle: "ประลองกับเบลด อิกริส ในปราสาทแห่งเงา", danger: "STORY · PERMADEATH", mult: 3.2, recPower: 650, enemyLabel: "กองกำลังอัศวินโลหิต", goldBase: 500, expBase: 120, gemBase: 25 },
-  { chapter: "บทที่ 4", title: "ปราสาทอสูรชั้น 100", subtitle: "ท้าทายราชาปีศาจบารันบนยอดหอคอย", danger: "STORY · PERMADEATH", mult: 4.6, recPower: 960, enemyLabel: "อสูรปราสาทชั้นสูง", goldBase: 720, expBase: 165, gemBase: 34 },
-  { chapter: "บทที่ 5", title: "การบุกเกาะเชจู", subtitle: "ศึกชี้ชะตากับราชามดเบรู", danger: "STORY · PERMADEATH", mult: 6.5, recPower: 1380, enemyLabel: "ฝูงมดกลายพันธุ์เชจู", goldBase: 1000, expBase: 220, gemBase: 45 },
-  { chapter: "บทที่ 6", title: "สงครามราชันแห่งความตาย", subtitle: "เผชิญหน้ามหาอำนาจแห่งมิติมืด", danger: "STORY · FINAL", mult: 9.0, recPower: 1950, enemyLabel: "จอมทัพแห่งความมืด", goldBase: 1450, expBase: 310, gemBase: 60 }
+  { id: "story_1", chapter: "บทที่ 1", title: "วิหารคู่ขนานคาร์เทนอน (Cartenon Temple)", subtitle: "เผชิญหน้ารูปปั้นเทพเจ้าแห่งการลงทัณฑ์และกฏแห่งวิหาร", danger: "STORY · HARD", recPower: 220, mult: 1.35, goldBase: 260, expBase: 70, gemBase: 10, enemyLabel: "ผู้พิทักษ์วิหารคาร์เทนอน" },
+  { id: "story_2", chapter: "บทที่ 2", title: "การตื่นรู้ของระบบ & โจ๊บเควสต์", subtitle: "ฝ่าดงอสูรเอาชีวิตรอดเพื่อปลดล็อกพลังเงา", danger: "STORY · HARD", recPower: 510, mult: 2.05, goldBase: 420, expBase: 110, gemBase: 14, enemyLabel: "อสูรเควสต์เปลี่ยนคลาส" },
+  { id: "story_3", chapter: "บทที่ 3", title: "บัลลังก์แห่งคำสาป & อิกริสโลหิต", subtitle: "ดวลกับอัศวินผู้พิทักษ์บัลลังก์ในปราสาทเงา", danger: "STORY · VERY HARD", recPower: 1020, mult: 3.05, goldBase: 640, expBase: 165, gemBase: 20, enemyLabel: "อัศวินปราสาทเงา" },
+  { id: "story_4", chapter: "บทที่ 4", title: "ปราสาทอสูรชั้นที่ 100 · ราชันปีศาจบารัน", subtitle: "ศึกชิงวิญญาณอสูรบนยอดหอคอยปราสาทอสูร", danger: "STORY · BRUTAL", recPower: 1850, mult: 4.45, goldBase: 1020, expBase: 245, gemBase: 28, enemyLabel: "สมุนราชันปีศาจบารัน" },
+  { id: "story_5", chapter: "บทที่ 5", title: "ยุทธการเกาะเจจู · ราชามดเบลลอน", subtitle: "รวมพลฮันเตอร์แรงก์ S ปะทะราชามดแห่งเกาะเจจู", danger: "STORY · LETHAL", recPower: 3000, mult: 6.2, goldBase: 1620, expBase: 360, gemBase: 38, enemyLabel: "มดยักษ์เกาะเจจู" },
+  { id: "story_6", chapter: "บทที่ 6", title: "สงครามราชัน · ราชันมังกรอันทเรส", subtitle: "บทสรุปสงครามระหว่างราชันแห่งความตายและราชันมังกร", danger: "STORY · FINAL BOSS", recPower: 4700, mult: 8.55, goldBase: 2650, expBase: 550, gemBase: 55, enemyLabel: "กองทัพราชันมังกร" }
 ];
 
 const MISSION_TEMPLATES = [
-  { id: "m_gate_1", title: "พิชิตเกตครั้งแรก", desc: "เคลียร์เกตให้สำเร็จ 1 ครั้ง", statKey: "gatesCleared", target: 1, rewardGold: 250, rewardGems: 15 },
-  { id: "m_gate_5", title: "นักสำรวจเกตมือฉมัง", desc: "เคลียร์เกตให้สำเร็จ 5 ครั้ง", statKey: "gatesCleared", target: 5, rewardGold: 600, rewardGems: 35 },
-  { id: "m_story_2", title: "ผู้ดำเนินเรื่องราว", desc: "เคลียร์ด่านสตอรี่ 2 ครั้ง", statKey: "storyCleared", target: 2, rewardGold: 450, rewardGems: 25 },
-  { id: "m_summon_10", title: "ผู้เปิดประตูมิติ", desc: "อัญเชิญฮันเตอร์ครบ 10 ครั้ง", statKey: "summonsDone", target: 10, rewardGold: 300, rewardGems: 20 },
-  { id: "m_lvup_5", title: "ปั้นกองกำลัง", desc: "อัพเลเวลฮันเตอร์รวม 5 ครั้ง", statKey: "levelUpsDone", target: 5, rewardGold: 350, rewardGems: 20 },
-  { id: "m_arena_3", title: "แชมป์สนามประลอง", desc: "ชนะใน Arena PvP 3 ครั้ง", statKey: "arenaWins", target: 3, rewardGold: 500, rewardGems: 30 }
+  { id: "m_gate_1", title: "บุกเกตให้สำเร็จ 1 ครั้ง", desc: "เคลียร์เกตใดก็ได้ 1 ครั้ง", statKey: "gatesCleared", target: 1, rewardGold: 240, rewardGems: 15 },
+  { id: "m_gate_5", title: "พิชิตเกตต่อเนื่อง 5 ครั้ง", desc: "เคลียร์เกตสะสมให้ครบ 5 ครั้ง", statKey: "gatesCleared", target: 5, rewardGold: 800, rewardGems: 45 },
+  { id: "m_story_2", title: "เดินเรื่อง Solo Leveling 2 บท", desc: "เคลียร์ด่านสตอรี่ให้ครบ 2 บท", statKey: "storyCleared", target: 2, rewardGold: 600, rewardGems: 35 },
+  { id: "m_summon_3", title: "อัญเชิญฮันเตอร์ 3 ครั้ง", desc: "ใช้แท่นอัญเชิญฮันเตอร์ให้ครบ 3 ครั้ง", statKey: "summonsDone", target: 3, rewardGold: 340, rewardGems: 25 },
+  { id: "m_arena_2", title: "คว้าชัยใน Arena PvP 2 ครั้ง", desc: "ชนะการประลอง Arena ให้ครบ 2 ครั้ง", statKey: "arenaWins", target: 2, rewardGold: 450, rewardGems: 25 },
+  { id: "m_lvup_2", title: "ฝึกฝนฮันเตอร์ 2 ครั้ง", desc: "อัพเลเวลฮันเตอร์สะสมให้ครบ 2 ครั้ง", statKey: "levelUpsDone", target: 2, rewardGold: 300, rewardGems: 18 }
 ];
 
 const SHOP_ITEMS = [
-  { id: "gems_pack_sm", name: "ถุงเพชรเล็ก (+40 Gems)", desc: "รับ 40 Gems ทันที", costGold: 350, gemsAdd: 40 },
-  { id: "gems_pack_lg", name: "หีบเพชรใหญ่ (+120 Gems)", desc: "รับ 120 Gems ทันที", costGold: 950, gemsAdd: 120 },
-  { id: "daily_reset_ticket", name: "บัตรรีเซ็ตดันเจี้ยนรายวัน (+2 รอบ)", desc: "เพิ่มโควต้าลงดันเจี้ยนรายวันอีก 2 ครั้ง", costGold: 400, dailyRunsAdd: 2 },
-  { id: "gear_box_roll", name: "กล่องสุ่มอุปกรณ์ (1 ชิ้น)", desc: "สุ่มรับอาวุธ เกราะ หรือเครื่องประดับ 1 ชิ้น", costGold: 250, freeGearRoll: true }
+  { id: "gem_pack_small", name: "ห่อผลึกมานา (45 Gems)", desc: "เพิ่ม 45 Gems ทันที", costGold: 220, gemsAdd: 45 },
+  { id: "gem_pack_big", name: "หีบผลึกมานาใหญ่ (120 Gems)", desc: "เพิ่ม 120 Gems ทันที", costGold: 520, gemsAdd: 120 },
+  { id: "daily_reset_ticket", name: "บัตรรีเซ็ตดันเจี้ยนรายวัน", desc: "คืนโควต้าดันเจี้ยนรายวัน +3 ครั้ง", costGold: 200, dailyRunsAdd: 3 },
+  { id: "gear_chest_bundle", name: "กล่องสุ่มอุปกรณ์ด่วน", desc: "สุ่มอุปกรณ์ 1 ชิ้นทันทีโดยไม่ต้องใช้เพชร", costGold: 280, freeGearRoll: true }
 ];
 
 const DAILY_LOGIN_REWARDS = [
-  { day: 1, label: "วันที่ 1", gold: 250, gems: 15 },
-  { day: 2, label: "วันที่ 2", gold: 400, gems: 25 },
-  { day: 3, label: "วันที่ 3", gold: 600, gems: 35 },
-  { day: 4, label: "วันที่ 4", gold: 850, gems: 50 },
-  { day: 5, label: "วันที่ 5", gold: 1200, gems: 75 }
+  { day: 1, label: "วันที่ 1", gold: 280, gems: 35 },
+  { day: 2, label: "วันที่ 2", gold: 480, gems: 50 },
+  { day: 3, label: "วันที่ 3", gold: 700, gems: 70 },
+  { day: 4, label: "วันที่ 4", gold: 1000, gems: 95 },
+  { day: 5, label: "วันที่ 5", gold: 1600, gems: 150 }
 ];
-
-function createHunterInstance(tpl) {
-  const roleSkills = CLASS_SKILLS[tpl.role] || CLASS_SKILLS["นักรบ"];
-  return {
-    id: "h_" + crypto.randomBytes(6).toString("hex"),
-    charId: tpl.charId,
-    name: tpl.name,
-    rarity: tpl.rarity,
-    role: tpl.role,
-    theme: tpl.theme,
-    level: 1,
-    stars: 0,
-    equipped: { weapon: null, armor: null, accessory: null },
-    stats: { ...tpl.stats },
-    passive: tpl.passive ? { ...tpl.passive } : null,
-    skills: roleSkills.map((s) => ({ ...s }))
-  };
-}
-
-function createEquipmentInstance(tpl) {
-  return {
-    id: "eq_" + crypto.randomBytes(6).toString("hex"),
-    tplId: tpl.tplId,
-    slot: tpl.slot,
-    name: tpl.name,
-    rarity: tpl.rarity,
-    enhance: 0,
-    stats: { ...tpl.stats }
-  };
-}
-
-function createPlayerSkillInstance(tpl) {
-  return {
-    id: "psk_" + crypto.randomBytes(6).toString("hex"),
-    tplId: tpl.tplId,
-    name: tpl.name,
-    rarity: tpl.rarity,
-    type: tpl.type,
-    mult: tpl.mult,
-    critBonus: tpl.critBonus || 0,
-    desc: tpl.desc
-  };
-}
-
-function rollCharacterSingle(saveObj) {
-  saveObj.ssrPity = (Number(saveObj.ssrPity) || 0) + 1;
-  saveObj.urPity = (Number(saveObj.urPity) || 0) + 1;
-
-  let rarity = "R";
-  if (saveObj.urPity >= 100) {
-    rarity = "UR";
-  } else if (saveObj.ssrPity >= 50) {
-    rarity = "SSR";
-  } else {
-    const roll = Math.random();
-    if (roll < 0.01) rarity = "UR";
-    else if (roll < 0.06) rarity = "SSR";
-    else if (roll < 0.30) rarity = "SR";
-    else rarity = "R";
-  }
-
-  if (rarity === "UR") {
-    saveObj.urPity = 0;
-    saveObj.ssrPity = 0;
-  } else if (rarity === "SSR") {
-    saveObj.ssrPity = 0;
-  }
-
-  const pool = CHARACTER_POOL.filter((c) => c.rarity === rarity);
-  const tpl = pool[Math.floor(Math.random() * pool.length)] || CHARACTER_POOL[0];
-  return createHunterInstance(tpl);
-}
-
-function rollEquipment() {
-  const r = Math.random();
-  let rarity = "R";
-  if (r < 0.05) rarity = "UR";
-  else if (r < 0.20) rarity = "SSR";
-  else if (r < 0.50) rarity = "SR";
-  const pool = EQUIP_TEMPLATES.filter((e) => e.rarity === rarity);
-  const tpl = pool[Math.floor(Math.random() * pool.length)] || EQUIP_TEMPLATES[0];
-  return createEquipmentInstance(tpl);
-}
-
-function rollPlayerSkill() {
-  const r = Math.random();
-  let rarity = "R";
-  if (r < 0.05) rarity = "UR";
-  else if (r < 0.20) rarity = "SSR";
-  else if (r < 0.50) rarity = "SR";
-  const pool = PLAYER_SKILL_POOL.filter((s) => s.rarity === rarity);
-  const tpl = pool[Math.floor(Math.random() * pool.length)] || PLAYER_SKILL_POOL[0];
-  return createPlayerSkillInstance(tpl);
-}
-
-function getEquipScaledStats(eq) {
-  const st = eq?.stats || { hp: 0, atk: 0, def: 0 };
-  const enh = Math.max(0, Number(eq?.enhance || 0));
-  const mult = 1 + enh * 0.14;
-  return {
-    hp: Math.round(Number(st.hp || 0) * mult),
-    atk: Math.round(Number(st.atk || 0) * mult),
-    def: Math.round(Number(st.def || 0) * mult)
-  };
-}
-
-function calcEquipScore(eq) {
-  const sc = getEquipScaledStats(eq);
-  return sc.hp * 0.4 + sc.atk * 2.5 + sc.def * 1.5;
-}
 
 function getEffectiveStats(h, inventory = []) {
   const base = h.stats || { hp: 125, atk: 26, def: 14, spd: 12 };
-  const stars = Math.max(0, Number(h.stars || 0));
-  const starScale = 1 + stars * 0.12;
-  const lvScale = (1 + ((h.level || 1) - 1) * 0.17) * starScale;
+  const lvScale = 1 + ((h.level || 1) - 1) * 0.17;
   let hp = Math.round(base.hp * lvScale);
   let atk = Math.round(base.atk * lvScale);
   let def = Math.round(base.def * lvScale);
   const spd = base.spd || 12;
 
-  const equippedIds = [h.equipped?.weapon, h.equipped?.armor, h.equipped?.accessory].filter(Boolean);
+  const equippedIds = [h.equipped?.weapon, h.equipped?.armor].filter(Boolean);
   for (const eqId of equippedIds) {
     const eq = inventory.find((x) => x.id === eqId);
-    if (eq) {
-      const sc = getEquipScaledStats(eq);
-      hp += sc.hp;
-      atk += sc.atk;
-      def += sc.def;
+    if (eq && eq.stats) {
+      hp += Number(eq.stats.hp || 0);
+      atk += Number(eq.stats.atk || 0);
+      def += Number(eq.stats.def || 0);
     }
   }
   return { hp, atk, def, spd };
@@ -423,81 +221,109 @@ function calcHunterPower(h, inventory = []) {
   return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
 }
 
-function getPlayerEffectiveStats(s) {
-  const pClass = VALID_CLASSES.includes(s.playerClass) ? s.playerClass : "นักรบ";
-  const base = CLASS_BASE_STATS[pClass] || CLASS_BASE_STATS["นักรบ"];
-  const tierObj = CLASS_TIERS.find((t) => t.tier === Number(s.playerClassTier || 1)) || CLASS_TIERS[0];
-  const secObj = s.secretClassUnlocked ? SECRET_CLASSES[pClass] : null;
-  const secretMult = secObj ? secObj.statMult : 1.0;
-  const lvScale = (1 + ((s.level || 1) - 1) * 0.15) * (tierObj.mult || 1) * secretMult;
-
-  let hp = Math.round(base.hp * lvScale);
-  let atk = Math.round(base.atk * lvScale);
-  let def = Math.round(base.def * lvScale);
-  const spd = base.spd || 15;
-
-  const eqIds = [
-    s.playerEquipped?.weapon,
-    s.playerEquipped?.armor,
-    s.playerEquipped?.accessory
-  ].filter(Boolean);
-
-  for (const eqId of eqIds) {
-    const eq = (s.inventory || []).find((x) => x.id === eqId);
-    if (eq) {
-      const sc = getEquipScaledStats(eq);
-      hp += sc.hp;
-      atk += sc.atk;
-      def += sc.def;
-    }
-  }
-  return { hp, atk, def, spd };
-}
-
-function calcPlayerPower(s) {
-  const eff = getPlayerEffectiveStats(s);
-  return Math.round(eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd);
+function calcEquipScore(eq) {
+  const st = eq?.stats || {};
+  return Number(st.hp || 0) * 0.4 + Number(st.atk || 0) * 2.5 + Number(st.def || 0) * 1.5;
 }
 
 function calcTeamPower(s) {
-  const pwr = calcPlayerPower(s);
-  const squadPwr = (s.team || [])
-    .map((id) => (s.hunters || []).find((h) => h.id === id))
-    .filter(Boolean)
-    .reduce((sum, h) => sum + calcHunterPower(h, s.inventory || []), 0);
-  return pwr + squadPwr;
+  const active = (s.team || [])
+    .map((id) => s.hunters.find((h) => h.id === id))
+    .filter(Boolean);
+  return active.reduce((sum, h) => sum + (h.power || calcHunterPower(h, s.inventory)), 0);
 }
 
-function getGateInfo(idx) {
-  const safe = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(idx) || 0));
-  return { index: safe, ...GATE_TIERS[safe] };
+function createEquipmentInstance(tpl) {
+  return {
+    id: "eq_" + crypto.randomBytes(5).toString("hex"),
+    tplId: tpl.tplId,
+    name: tpl.name,
+    slot: tpl.slot,
+    rarity: tpl.rarity,
+    stats: { ...tpl.stats }
+  };
 }
 
-function getStoryInfo(idx) {
-  const safe = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(idx) || 0));
-  return { index: safe, ...STORY_CHAPTERS[safe] };
+// กาชาอุปกรณ์: UR 5%, SSR 15%, SR 30%, R 50%
+function rollEquipment() {
+  const r = Math.random();
+  const rarity = r < 0.05 ? "UR" : r < 0.20 ? "SSR" : r < 0.50 ? "SR" : "R";
+  const pool = EQUIP_TEMPLATES.filter((x) => x.rarity === rarity);
+  const tpl = pool[Math.floor(Math.random() * pool.length)] || EQUIP_TEMPLATES[0];
+  return createEquipmentInstance(tpl);
 }
 
-function defaultSave(chosenClass = "") {
-  const pClass = VALID_CLASSES.includes(chosenClass) ? chosenClass : "นักรบ";
-  const starter = createHunterInstance(CHARACTER_POOL[0]);
+// กาชาตัวละคร (แสดงเรทใน UI เฉพาะ R / SR / SSR / UR; SECRET ไม่แสดงเรท)
+function rollCharacterSingle(s) {
+  s.ssrPity = (Number(s.ssrPity) || 0) + 1;
+  s.urPity = (Number(s.urPity) || 0) + 1;
+
+  let rarity = "R";
+  if (s.urPity >= 100) {
+    rarity = "UR";
+  } else if (s.ssrPity >= 50) {
+    rarity = "SSR";
+  } else {
+    const r = Math.random();
+    if (r < 0.01) rarity = "UR";
+    else if (r < 0.06) rarity = "SSR";
+    else if (r < 0.30) rarity = "SR";
+    else rarity = "R";
+  }
+
+  if (rarity === "UR") {
+    s.urPity = 0;
+    s.ssrPity = 0;
+  } else if (rarity === "SSR") {
+    s.ssrPity = 0;
+  }
+
+  const pool = CHARACTER_POOL.filter((x) => x.rarity === rarity);
+  const template = pool[Math.floor(Math.random() * pool.length)] || CHARACTER_POOL[0];
+  return createHunterInstance(template);
+}
+
+function getGateInfo(gateIndex) {
+  const idx = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(gateIndex) || 0));
+  return { ...GATE_TIERS[idx], gateIndex: idx };
+}
+
+function getStoryInfo(storyIndex) {
+  const idx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(storyIndex) || 0));
+  return { ...STORY_CHAPTERS[idx], storyIndex: idx };
+}
+
+function createHunterInstance(template, customId = null) {
+  const pool = CLASS_SKILLS[template.role] || CLASS_SKILLS["นักรบ"];
+  const skills = [...pool].sort(() => 0.5 - Math.random()).slice(0, 2);
+  const inst = {
+    id: customId || "h_" + crypto.randomBytes(5).toString("hex"),
+    charId: template.charId,
+    name: template.name,
+    rarity: template.rarity,
+    role: template.role,
+    theme: template.theme || "hunter_e",
+    level: 1,
+    equipped: { weapon: null, armor: null },
+    stats: { ...template.stats },
+    passive: { ...template.passive },
+    skills
+  };
+  inst.power = calcHunterPower(inst, []);
+  return inst;
+}
+
+function defaultSave() {
+  const starter = createHunterInstance(CHARACTER_POOL[0], "hunter_001");
   const starterWeapon = createEquipmentInstance(EQUIP_TEMPLATES[0]);
-  const starterSkill = createPlayerSkillInstance(PLAYER_SKILL_POOL[0]);
   starter.equipped.weapon = starterWeapon.id;
   starter.power = calcHunterPower(starter, [starterWeapon]);
   return {
     level: 1,
     exp: 0,
-    gold: 1100,
-    gems: 240,
+    gold: 900,
+    gems: 200,
     rank: "E",
-    playerClass: pClass,
-    playerClassChosen: VALID_CLASSES.includes(chosenClass),
-    playerClassTier: 1,
-    secretClassUnlocked: false,
-    playerEquipped: { weapon: null, armor: null, accessory: null },
-    skillInventory: [starterSkill],
-    playerEquippedSkills: [starterSkill.id],
     hunters: [starter],
     team: [starter.id],
     inventory: [starterWeapon],
@@ -506,18 +332,16 @@ function defaultSave(chosenClass = "") {
       potion_exp_lg: 1
     },
     materials: {
-      mat_shadow_shard: 5,
-      mat_mana_core: 2
+      mat_shadow_shard: 3,
+      mat_mana_core: 1
     },
     gateIndex: 0,
     storyIndex: 0,
-    towerFloor: 1,
     deadCount: 0,
     ssrPity: 0,
     urPity: 0,
     autoSellMode: "NONE",
     autoSellEquipMode: "NONE",
-    autoSellSkillMode: "NONE",
     arenaWins: 0,
     gatesCleared: 0,
     storyCleared: 0,
@@ -535,28 +359,8 @@ function normalizeSave(raw) {
   const base = defaultSave();
   const s = { ...base, ...(raw || {}) };
   if (!Array.isArray(s.inventory)) s.inventory = [];
-  if (!Array.isArray(s.skillInventory)) s.skillInventory = [];
-  if (!Array.isArray(s.playerEquippedSkills)) s.playerEquippedSkills = [];
   if (!Array.isArray(s.hunters)) s.hunters = [];
   if (!Array.isArray(s.claimedMissions)) s.claimedMissions = [];
-
-  s.inventory = s.inventory.map((eq) => ({
-    ...eq,
-    enhance: Math.max(0, Math.min(15, Number(eq.enhance || 0)))
-  }));
-
-  s.playerClass = VALID_CLASSES.includes(s.playerClass) ? s.playerClass : "นักรบ";
-  s.playerClassChosen = Boolean(s.playerClassChosen);
-  s.playerClassTier = Math.max(1, Math.min(4, Number(s.playerClassTier || 1)));
-  s.secretClassUnlocked = Boolean(s.secretClassUnlocked);
-  s.playerEquipped = {
-    weapon: s.playerEquipped?.weapon || null,
-    armor: s.playerEquipped?.armor || null,
-    accessory: s.playerEquipped?.accessory || null
-  };
-
-  const validSkillIds = new Set(s.skillInventory.map((x) => x.id));
-  s.playerEquippedSkills = [...new Set(s.playerEquippedSkills)].filter((id) => validSkillIds.has(id)).slice(0, 3);
 
   s.potions = {
     ...base.potions,
@@ -573,15 +377,13 @@ function normalizeSave(raw) {
       CHARACTER_POOL[0];
     const eq = {
       weapon: h.equipped?.weapon || null,
-      armor: h.equipped?.armor || null,
-      accessory: h.equipped?.accessory || null
+      armor: h.equipped?.armor || null
     };
     const item = {
       ...tpl,
       ...h,
       id: h.id || "h_" + i,
       level: Math.max(1, Number(h.level) || 1),
-      stars: Math.max(0, Math.min(5, Number(h.stars) || 0)),
       equipped: eq,
       theme: h.theme || tpl.theme || "hunter_e",
       stats: { ...tpl.stats, ...(h.stats || {}) },
@@ -606,11 +408,9 @@ function normalizeSave(raw) {
   s.urPity = Number(s.urPity) || 0;
   if (!["NONE", "R", "R_SR"].includes(s.autoSellMode)) s.autoSellMode = "NONE";
   if (!["NONE", "R", "R_SR"].includes(s.autoSellEquipMode)) s.autoSellEquipMode = "NONE";
-  if (!["NONE", "R", "R_SR"].includes(s.autoSellSkillMode)) s.autoSellSkillMode = "NONE";
 
   s.gateIndex = Math.max(0, Math.min(GATE_TIERS.length - 1, Number(s.gateIndex) || 0));
   s.storyIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(s.storyIndex) || 0));
-  s.towerFloor = Math.max(1, Math.min(100, Number(s.towerFloor) || 1));
   s.deadCount = Number(s.deadCount) || 0;
   s.arenaWins = Number(s.arenaWins) || 0;
   s.gatesCleared = Number(s.gatesCleared) || 0;
@@ -645,12 +445,8 @@ function getCatalogPayload(userId) {
     loginRewards: DAILY_LOGIN_REWARDS,
     potionCatalog: POTION_CATALOG,
     materialCatalog: MATERIAL_CATALOG,
-    classList: VALID_CLASSES,
-    classTiers: CLASS_TIERS,
-    secretClasses: SECRET_CLASSES,
     sellGoldMap: RARITY_SELL_GOLD,
     equipSellGoldMap: EQUIP_SELL_GOLD,
-    skillSellGoldMap: SKILL_SELL_GOLD,
     heroRatesPublic: [
       { rarity: "R", rate: "70%" },
       { rarity: "SR", rate: "24%" },
@@ -658,12 +454,6 @@ function getCatalogPayload(userId) {
       { rarity: "UR", rate: "1%" }
     ],
     equipRatesPublic: [
-      { rarity: "R", rate: "50%" },
-      { rarity: "SR", rate: "30%" },
-      { rarity: "SSR", rate: "15%" },
-      { rarity: "UR", rate: "5%" }
-    ],
-    skillRatesPublic: [
       { rarity: "R", rate: "50%" },
       { rarity: "SR", rate: "30%" },
       { rarity: "SSR", rate: "15%" },
@@ -688,7 +478,7 @@ const sessionMiddleware = session({
 });
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "128kb" }));
 app.use(sessionMiddleware);
 app.use(
   "/api",
@@ -738,8 +528,6 @@ function loadAndSave(userId, mutator) {
   s.hunters.forEach((h) => {
     h.power = calcHunterPower(h, s.inventory);
   });
-  s.playerPower = calcPlayerPower(s);
-  s.playerStats = getPlayerEffectiveStats(s);
   s.teamPower = calcTeamPower(s);
   db.prepare("UPDATE saves SET data=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(
     JSON.stringify(s),
@@ -751,7 +539,6 @@ function loadAndSave(userId, mutator) {
 app.post("/api/register", async (req, res) => {
   const username = String(req.body.username || "").trim();
   const password = String(req.body.password || "");
-  const playerClass = VALID_CLASSES.includes(req.body.playerClass) ? req.body.playerClass : "";
   if (!/^[a-zA-Z0-9ก-๙_]{3,18}$/.test(username)) {
     return res
       .status(400)
@@ -768,7 +555,7 @@ app.post("/api/register", async (req, res) => {
     const user = { id: Number(info.lastInsertRowid), username };
     db.prepare("INSERT INTO saves(user_id,data) VALUES(?,?)").run(
       user.id,
-      JSON.stringify(defaultSave(playerClass))
+      JSON.stringify(defaultSave())
     );
     req.session.user = user;
     res.json({ user });
@@ -800,232 +587,8 @@ app.get("/api/me", (req, res) => res.json({ user: req.session.user || null }));
 app.get("/api/save", requireAuth, (req, res) => {
   const row = db.prepare("SELECT data FROM saves WHERE user_id=?").get(req.session.user.id);
   const s = normalizeSave(row ? JSON.parse(row.data) : null);
-  s.playerPower = calcPlayerPower(s);
-  s.playerStats = getPlayerEffectiveStats(s);
   s.teamPower = calcTeamPower(s);
   res.json({ save: s, ...getCatalogPayload(req.session.user.id) });
-});
-
-app.post("/api/player/class", requireAuth, (req, res) => {
-  try {
-    const nextClass = String(req.body.playerClass || "");
-    if (!VALID_CLASSES.includes(nextClass)) throw new Error("คลาสไม่ถูกต้อง");
-    const out = loadAndSave(req.session.user.id, (s) => {
-      if (s.playerClassChosen && s.playerClass !== nextClass) {
-        if (s.gold < 300) throw new Error("ต้องใช้ 300 Gold เพื่อรีเซ็ตคลาสใหม่");
-        s.gold -= 300;
-        s.secretClassUnlocked = false;
-      }
-      s.playerClass = nextClass;
-      s.playerClassChosen = true;
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/player/advance", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const nextTierNum = (Number(s.playerClassTier) || 1) + 1;
-      const tierObj = CLASS_TIERS.find((t) => t.tier === nextTierNum);
-      if (!tierObj) throw new Error("พัฒนาคลาสถึงขั้นสูงสุดแล้ว");
-      if ((s.level || 1) < tierObj.reqLv) {
-        throw new Error(`ต้องมีเลเวลผู้เล่นอย่างน้อย Lv.${tierObj.reqLv}`);
-      }
-      if ((s.gold || 0) < tierObj.costGold) {
-        throw new Error(`Gold ไม่พอ (ต้องใช้ ${tierObj.costGold} Gold)`);
-      }
-      if ((s.materials.mat_shadow_shard || 0) < tierObj.costShard) {
-        throw new Error(`เศษเงาบริสุทธิ์ไม่พอ (ต้องใช้ ${tierObj.costShard} ชิ้น)`);
-      }
-      if ((s.materials.mat_mana_core || 0) < tierObj.costCore) {
-        throw new Error(`แกนผลึกมานาไม่พอ (ต้องใช้ ${tierObj.costCore} ชิ้น)`);
-      }
-      s.gold -= tierObj.costGold;
-      s.materials.mat_shadow_shard -= tierObj.costShard;
-      s.materials.mat_mana_core -= tierObj.costCore;
-      s.playerClassTier = nextTierNum;
-      return { tierObj };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/player/secret-class", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      if (s.secretClassUnlocked) throw new Error("ปลดล็อกคลาสลับของคลาสนี้แล้ว");
-      const sec = SECRET_CLASSES[s.playerClass];
-      if (!sec) throw new Error("ไม่พบข้อมูลคลาสลับ");
-      if ((s.level || 1) < sec.reqLv) {
-        throw new Error(`ต้องมีเลเวลผู้เล่นอย่างน้อย Lv.${sec.reqLv}`);
-      }
-      if (!sec.checkReq(s)) {
-        throw new Error(`ยังไม่ผ่านเงื่อนไขเฉพาะของคลาส (${sec.condText})`);
-      }
-      if ((s.gold || 0) < sec.costGold) {
-        throw new Error(`Gold ไม่พอ (ต้องใช้ ${sec.costGold} Gold)`);
-      }
-      if ((s.materials.mat_shadow_shard || 0) < sec.costShard) {
-        throw new Error(`เศษเงาบริสุทธิ์ไม่พอ (ต้องใช้ ${sec.costShard} ชิ้น)`);
-      }
-      if ((s.materials.mat_mana_core || 0) < sec.costCore) {
-        throw new Error(`แกนผลึกมานาไม่พอ (ต้องใช้ ${sec.costCore} ชิ้น)`);
-      }
-      s.gold -= sec.costGold;
-      s.materials.mat_shadow_shard -= sec.costShard;
-      s.materials.mat_mana_core -= sec.costCore;
-      s.secretClassUnlocked = true;
-      return { secretClass: sec };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/skill/summon", requireAuth, (req, res) => {
-  try {
-    const count = [1, 10, 50, 100].includes(Number(req.body?.count)) ? Number(req.body.count) : 1;
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const totalCost = 10 * count;
-      if (s.gems < totalCost) {
-        throw new Error(`Gems ไม่เพียงพอ (ต้องใช้ ${totalCost} Gems สำหรับ ${count} ครั้ง)`);
-      }
-      s.gems -= totalCost;
-
-      const results = [];
-      let autoSoldCount = 0;
-      let autoSoldGold = 0;
-      const rarityCounts = { R: 0, SR: 0, SSR: 0, UR: 0 };
-
-      for (let i = 0; i < count; i++) {
-        const sk = rollPlayerSkill();
-        rarityCounts[sk.rarity] = (rarityCounts[sk.rarity] || 0) + 1;
-        const shouldAutoSell =
-          (s.autoSellSkillMode === "R" && sk.rarity === "R") ||
-          (s.autoSellSkillMode === "R_SR" && (sk.rarity === "R" || sk.rarity === "SR"));
-
-        if (shouldAutoSell) {
-          const g = SKILL_SELL_GOLD[sk.rarity] || 65;
-          s.gold += g;
-          autoSoldCount++;
-          autoSoldGold += g;
-          results.push({ ...sk, autoSold: true, autoGold: g });
-        } else {
-          s.skillInventory.push(sk);
-          if (s.playerEquippedSkills.length < 3) {
-            s.playerEquippedSkills.push(sk.id);
-          }
-          results.push({ ...sk, autoSold: false, autoGold: 0 });
-        }
-      }
-
-      const last = results[results.length - 1];
-      return {
-        count,
-        results,
-        skill: last,
-        autoSold: count === 1 ? last.autoSold : autoSoldCount > 0,
-        autoGold: count === 1 ? last.autoGold : autoSoldGold,
-        autoSoldCount,
-        autoSoldGold,
-        rarityCounts
-      };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/skill/autosell", requireAuth, (req, res) => {
-  try {
-    const mode = String(req.body.autoSellSkillMode || "NONE");
-    if (!["NONE", "R", "R_SR"].includes(mode)) throw new Error("โหมดออโต้ขายสกิลไม่ถูกต้อง");
-    const out = loadAndSave(req.session.user.id, (s) => {
-      s.autoSellSkillMode = mode;
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/skill/toggle", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const skillId = String(req.body.skillId || "");
-      const sk = s.skillInventory.find((x) => x.id === skillId);
-      if (!sk) throw new Error("ไม่พบสกิลนี้");
-      const idx = s.playerEquippedSkills.indexOf(skillId);
-      if (idx >= 0) {
-        s.playerEquippedSkills.splice(idx, 1);
-      } else {
-        if (s.playerEquippedSkills.length >= 3) {
-          throw new Error("ตัวเราใส่สกิลได้สูงสุด 3 สกิล");
-        }
-        s.playerEquippedSkills.push(skillId);
-      }
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/skill/auto", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      if (!s.skillInventory.length) throw new Error("ไม่มีสกิลในคลัง");
-      const sorted = [...s.skillInventory].sort((a, b) => {
-        const rDiff = (RARITY_ORDER[b.rarity] || 1) - (RARITY_ORDER[a.rarity] || 1);
-        return rDiff !== 0 ? rDiff : (b.mult || 1) - (a.mult || 1);
-      });
-      const chosen = [];
-      const seenTpl = new Set();
-      for (const sk of sorted) {
-        if (chosen.length >= 3) break;
-        if (!seenTpl.has(sk.tplId)) {
-          chosen.push(sk.id);
-          seenTpl.add(sk.tplId);
-        }
-      }
-      for (const sk of sorted) {
-        if (chosen.length >= 3) break;
-        if (!chosen.includes(sk.id)) chosen.push(sk.id);
-      }
-      s.playerEquippedSkills = chosen;
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/skill/sell", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const skillId = String(req.body.skillId || "");
-      const idx = s.skillInventory.findIndex((x) => x.id === skillId);
-      if (idx === -1) throw new Error("ไม่พบสกิลนี้");
-      if (s.playerEquippedSkills.includes(skillId)) {
-        throw new Error("กรุณาถอดสกิลออกก่อนขาย");
-      }
-      const sk = s.skillInventory[idx];
-      const goldGain = SKILL_SELL_GOLD[sk.rarity] || 65;
-      s.skillInventory.splice(idx, 1);
-      s.gold += goldGain;
-      return { soldSkill: sk, goldGain };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
 });
 
 app.post("/api/team", requireAuth, (req, res) => {
@@ -1034,6 +597,7 @@ app.post("/api/team", requireAuth, (req, res) => {
       const ids = Array.isArray(req.body.teamIds) ? req.body.teamIds.map(String) : [];
       const validIds = new Set(s.hunters.map((h) => h.id));
       const nextTeam = [...new Set(ids)].filter((x) => validIds.has(x)).slice(0, 4);
+      if (nextTeam.length === 0) throw new Error("ต้องเลือกฮันเตอร์ลงทีมอย่างน้อย 1 ตัว");
       s.team = nextTeam;
     });
     res.json(out);
@@ -1045,6 +609,7 @@ app.post("/api/team", requireAuth, (req, res) => {
 app.post("/api/team/auto", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
+      if (!s.hunters.length) throw new Error("ไม่มีฮันเตอร์ในบัญชี");
       const ranked = [...s.hunters].sort(
         (a, b) => calcHunterPower(b, s.inventory) - calcHunterPower(a, s.inventory)
       );
@@ -1075,45 +640,22 @@ app.post("/api/hunter/levelup", requireAuth, (req, res) => {
   }
 });
 
-app.post("/api/hunter/starup", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const targetId = String(req.body.hunterId || "");
-      const target = s.hunters.find((x) => x.id === targetId);
-      if (!target) throw new Error("ไม่พบฮันเตอร์เป้าหมาย");
-      if ((target.stars || 0) >= 5) throw new Error("ฮันเตอร์ตัวนี้อัพดาวสูงสุด 5★ แล้ว");
-
-      const dupeIdx = s.hunters.findIndex(
-        (x) => x.id !== target.id && x.charId === target.charId
-      );
-      if (dupeIdx === -1) {
-        throw new Error(`ต้องมีตัวซ้ำของ "${target.name}" อย่างน้อย 1 ตัว`);
-      }
-
-      const dupe = s.hunters[dupeIdx];
-      s.hunters.splice(dupeIdx, 1);
-      s.team = (s.team || []).filter((id) => id !== dupe.id);
-
-      target.stars = (target.stars || 0) + 1;
-      target.power = calcHunterPower(target, s.inventory);
-      return { hunter: target, consumed: dupe };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
 app.post("/api/hunter/sell", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
       const hid = String(req.body.hunterId || "");
       const idx = s.hunters.findIndex((x) => x.id === hid);
       if (idx === -1) throw new Error("ไม่พบฮันเตอร์");
+      if (s.hunters.length <= 1) {
+        throw new Error("ไม่สามารถขายฮันเตอร์ตัวสุดท้ายในบัญชีได้");
+      }
       const target = s.hunters[idx];
       const goldGain = RARITY_SELL_GOLD[target.rarity] || 85;
       s.hunters.splice(idx, 1);
       s.team = (s.team || []).filter((id) => id !== hid);
+      if (s.team.length === 0 && s.hunters.length > 0) {
+        s.team = [s.hunters[0].id];
+      }
       s.gold += goldGain;
       return { soldHunter: target, goldGain };
     });
@@ -1126,7 +668,9 @@ app.post("/api/hunter/sell", requireAuth, (req, res) => {
 app.post("/api/summon/autosell", requireAuth, (req, res) => {
   try {
     const mode = String(req.body.autoSellMode || "NONE");
-    if (!["NONE", "R", "R_SR"].includes(mode)) throw new Error("โหมดออโต้ขายไม่ถูกต้อง");
+    if (!["NONE", "R", "R_SR"].includes(mode)) {
+      throw new Error("โหมดออโต้ขายไม่ถูกต้อง");
+    }
     const out = loadAndSave(req.session.user.id, (s) => {
       s.autoSellMode = mode;
     });
@@ -1139,114 +683,11 @@ app.post("/api/summon/autosell", requireAuth, (req, res) => {
 app.post("/api/equip/autosell", requireAuth, (req, res) => {
   try {
     const mode = String(req.body.autoSellEquipMode || "NONE");
-    if (!["NONE", "R", "R_SR"].includes(mode)) throw new Error("โหมดออโต้ขายอุปกรณ์ไม่ถูกต้อง");
+    if (!["NONE", "R", "R_SR"].includes(mode)) {
+      throw new Error("โหมดออโต้ขายอุปกรณ์ไม่ถูกต้อง");
+    }
     const out = loadAndSave(req.session.user.id, (s) => {
       s.autoSellEquipMode = mode;
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/equip/enhance", requireAuth, (req, res) => {
-  try {
-    const useProtection = Boolean(req.body?.useProtection);
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const eid = String(req.body.equipId || "");
-      const idx = s.inventory.findIndex((x) => x.id === eid);
-      if (idx === -1) throw new Error("ไม่พบอุปกรณ์นี้");
-      const eq = s.inventory[idx];
-      const curLv = Number(eq.enhance || 0);
-      if (curLv >= 15) throw new Error("ตีบวกสูงสุด +15 แล้ว");
-
-      const costGold = (curLv + 1) * 140;
-      const costShard = Math.max(1, Math.floor((curLv + 2) / 2));
-      const riskStage = curLv >= 5; // ตีบวกเพื่อขึ้นเป็น +6 ขึ้นไป มีโอกาสแตก
-      const needProtCore = riskStage && useProtection ? 1 : 0;
-
-      if (s.gold < costGold) throw new Error(`Gold ไม่พอ (ต้องใช้ ${costGold} Gold)`);
-      if ((s.materials.mat_shadow_shard || 0) < costShard) {
-        throw new Error(`เศษเงาบริสุทธิ์ไม่พอ (ต้องใช้ ${costShard} ชิ้น)`);
-      }
-      if (needProtCore > 0 && (s.materials.mat_mana_core || 0) < needProtCore) {
-        throw new Error("แกนผลึกมานาไม่พอสำหรับกันแตก (ต้องใช้ 1 ชิ้น)");
-      }
-
-      s.gold -= costGold;
-      s.materials.mat_shadow_shard -= costShard;
-      if (needProtCore > 0) {
-        s.materials.mat_mana_core -= needProtCore;
-      }
-
-      const successRate = !riskStage
-        ? 1.0
-        : Math.max(0.4, 0.85 - (curLv - 5) * 0.05);
-
-      if (Math.random() < successRate) {
-        eq.enhance = curLv + 1;
-        return { equip: eq, outcome: "SUCCESS", successRate: Math.round(successRate * 100) };
-      }
-
-      if (useProtection) {
-        eq.enhance = Math.max(6, curLv - 1);
-        return { equip: eq, outcome: "DOWNGRADED", successRate: Math.round(successRate * 100) };
-      }
-
-      if (s.playerEquipped && s.playerEquipped[eq.slot] === eid) {
-        s.playerEquipped[eq.slot] = null;
-      }
-      s.hunters.forEach((h) => {
-        if (h.equipped && h.equipped[eq.slot] === eid) {
-          h.equipped[eq.slot] = null;
-        }
-      });
-      s.inventory.splice(idx, 1);
-      return { equip: eq, outcome: "BROKEN", successRate: Math.round(successRate * 100) };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/equip/fuse", requireAuth, (req, res) => {
-  try {
-    const rarity = String(req.body.rarity || "R");
-    const nextMap = { R: "SR", SR: "SSR", SSR: "UR" };
-    const nextRarity = nextMap[rarity];
-    if (!nextRarity) throw new Error("หลอมรวมได้เฉพาะแรงก์ R, SR หรือ SSR เท่านั้น");
-
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const usedIds = new Set([
-        s.playerEquipped?.weapon,
-        s.playerEquipped?.armor,
-        s.playerEquipped?.accessory
-      ].filter(Boolean));
-      s.hunters.forEach((h) => {
-        if (h.equipped?.weapon) usedIds.add(h.equipped.weapon);
-        if (h.equipped?.armor) usedIds.add(h.equipped.armor);
-        if (h.equipped?.accessory) usedIds.add(h.equipped.accessory);
-      });
-
-      const candidates = s.inventory.filter(
-        (eq) => eq.rarity === rarity && !usedIds.has(eq.id)
-      );
-      if (candidates.length < 3) {
-        throw new Error(`ต้องมีอุปกรณ์แรงก์ ${rarity} ที่ไม่ได้สวมใส่อย่างน้อย 3 ชิ้น (มี ${candidates.length}/3)`);
-      }
-      const costGold = rarity === "R" ? 200 : rarity === "SR" ? 500 : 1200;
-      if (s.gold < costGold) throw new Error(`Gold ไม่พอ (ต้องใช้ ${costGold} Gold)`);
-      s.gold -= costGold;
-
-      const burnIds = new Set(candidates.slice(0, 3).map((x) => x.id));
-      s.inventory = s.inventory.filter((eq) => !burnIds.has(eq.id));
-
-      const pool = EQUIP_TEMPLATES.filter((t) => t.rarity === nextRarity);
-      const tpl = pool[Math.floor(Math.random() * pool.length)] || EQUIP_TEMPLATES[0];
-      const created = createEquipmentInstance(tpl);
-      s.inventory.push(created);
-      return { created, burnedRarity: rarity };
     });
     res.json(out);
   } catch (e) {
@@ -1260,13 +701,12 @@ app.post("/api/equip/sell", requireAuth, (req, res) => {
       const eid = String(req.body.equipId || "");
       const idx = s.inventory.findIndex((x) => x.id === eid);
       if (idx === -1) throw new Error("ไม่พบอุปกรณ์นี้");
-      const inUsePlayer = Object.values(s.playerEquipped || {}).includes(eid);
-      const inUseHunter = s.hunters.some(
-        (h) => h.equipped?.weapon === eid || h.equipped?.armor === eid || h.equipped?.accessory === eid
+      const inUse = s.hunters.some(
+        (h) => h.equipped?.weapon === eid || h.equipped?.armor === eid
       );
-      if (inUsePlayer || inUseHunter) throw new Error("กรุณาถอดอุปกรณ์ออกก่อนขาย");
+      if (inUse) throw new Error("กรุณาถอดอุปกรณ์ออกก่อนขาย");
       const eq = s.inventory[idx];
-      const goldGain = (EQUIP_SELL_GOLD[eq.rarity] || 75) + (eq.enhance || 0) * 50;
+      const goldGain = EQUIP_SELL_GOLD[eq.rarity] || 75;
       s.inventory.splice(idx, 1);
       s.gold += goldGain;
       return { soldEquip: eq, goldGain };
@@ -1280,43 +720,22 @@ app.post("/api/equip/sell", requireAuth, (req, res) => {
 app.post("/api/equip/toggle", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
-      const targetType = req.body.targetType === "player" ? "player" : "hunter";
+      const h = s.hunters.find((x) => x.id === String(req.body.hunterId || ""));
       const eq = s.inventory.find((x) => x.id === String(req.body.equipId || ""));
-      if (!eq) throw new Error("ไม่พบอุปกรณ์");
-
-      const clearEquipFromEveryone = (equipId, slot) => {
-        if (s.playerEquipped && s.playerEquipped[slot] === equipId) {
-          s.playerEquipped[slot] = null;
-        }
+      if (!h || !eq) throw new Error("ไม่พบฮันเตอร์หรืออุปกรณ์");
+      h.equipped = h.equipped || { weapon: null, armor: null };
+      if (h.equipped[eq.slot] === eq.id) {
+        h.equipped[eq.slot] = null;
+      } else {
         s.hunters.forEach((other) => {
-          if (other.equipped && other.equipped[slot] === equipId) {
-            other.equipped[slot] = null;
+          if (other.id !== h.id && other.equipped && other.equipped[eq.slot] === eq.id) {
+            other.equipped[eq.slot] = null;
           }
         });
-      };
-
-      if (targetType === "player") {
-        s.playerEquipped = s.playerEquipped || { weapon: null, armor: null, accessory: null };
-        if (s.playerEquipped[eq.slot] === eq.id) {
-          s.playerEquipped[eq.slot] = null;
-        } else {
-          clearEquipFromEveryone(eq.id, eq.slot);
-          s.playerEquipped[eq.slot] = eq.id;
-        }
-        return { targetName: "ตัวเรา (Player)" };
-      } else {
-        const h = s.hunters.find((x) => x.id === String(req.body.hunterId || ""));
-        if (!h) throw new Error("ไม่พบฮันเตอร์");
-        h.equipped = h.equipped || { weapon: null, armor: null, accessory: null };
-        if (h.equipped[eq.slot] === eq.id) {
-          h.equipped[eq.slot] = null;
-        } else {
-          clearEquipFromEveryone(eq.id, eq.slot);
-          h.equipped[eq.slot] = eq.id;
-        }
-        h.power = calcHunterPower(h, s.inventory);
-        return { targetName: h.name };
+        h.equipped[eq.slot] = eq.id;
       }
+      h.power = calcHunterPower(h, s.inventory);
+      return { hunter: h };
     });
     res.json(out);
   } catch (e) {
@@ -1327,18 +746,15 @@ app.post("/api/equip/toggle", requireAuth, (req, res) => {
 app.post("/api/equip/auto", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
-      const targetType = req.body.targetType === "player" ? "player" : "hunter";
-      const targetId = String(req.body.hunterId || "");
+      const h = s.hunters.find((x) => x.id === String(req.body.hunterId || ""));
+      if (!h) throw new Error("ไม่พบฮันเตอร์");
+      h.equipped = h.equipped || { weapon: null, armor: null };
 
       const usedByOthers = new Set();
-      if (targetType !== "player") {
-        Object.values(s.playerEquipped || {}).forEach((id) => id && usedByOthers.add(id));
-      }
       s.hunters.forEach((other) => {
-        if (targetType === "player" || other.id !== targetId) {
+        if (other.id !== h.id) {
           if (other.equipped?.weapon) usedByOthers.add(other.equipped.weapon);
           if (other.equipped?.armor) usedByOthers.add(other.equipped.armor);
-          if (other.equipped?.accessory) usedByOthers.add(other.equipped.accessory);
         }
       });
 
@@ -1349,24 +765,10 @@ app.post("/api/equip/auto", requireAuth, (req, res) => {
         return candidates[0]?.id || null;
       };
 
-      if (targetType === "player") {
-        s.playerEquipped = {
-          weapon: pickBest("weapon"),
-          armor: pickBest("armor"),
-          accessory: pickBest("accessory")
-        };
-        return { targetName: "ตัวเรา (Player)" };
-      } else {
-        const h = s.hunters.find((x) => x.id === targetId);
-        if (!h) throw new Error("ไม่พบฮันเตอร์");
-        h.equipped = {
-          weapon: pickBest("weapon"),
-          armor: pickBest("armor"),
-          accessory: pickBest("accessory")
-        };
-        h.power = calcHunterPower(h, s.inventory);
-        return { targetName: h.name };
-      }
+      h.equipped.weapon = pickBest("weapon");
+      h.equipped.armor = pickBest("armor");
+      h.power = calcHunterPower(h, s.inventory);
+      return { hunter: h };
     });
     res.json(out);
   } catch (e) {
@@ -1466,22 +868,6 @@ app.post("/api/equip/roll", requireAuth, (req, res) => {
         autoSoldGold,
         rarityCounts
       };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
-app.post("/api/save/import", requireAuth, (req, res) => {
-  try {
-    const incoming = req.body?.saveData;
-    if (!incoming || typeof incoming !== "object") {
-      throw new Error("รูปแบบไฟล์ข้อมูลเซฟไม่ถูกต้อง");
-    }
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const normalized = normalizeSave(incoming);
-      Object.assign(s, normalized);
     });
     res.json(out);
   } catch (e) {
@@ -1664,6 +1050,7 @@ app.post("/api/story/select", requireAuth, (req, res) => {
   }
 });
 
+// กาชาตัวละคร (1 / 10 / 50 / 100 ครั้ง)
 app.post("/api/summon", requireAuth, (req, res) => {
   try {
     const count = [1, 10, 50, 100].includes(Number(req.body && req.body.count))
@@ -1690,7 +1077,7 @@ app.post("/api/summon", requireAuth, (req, res) => {
           (s.autoSellMode === "R" && hero.rarity === "R") ||
           (s.autoSellMode === "R_SR" && (hero.rarity === "R" || hero.rarity === "SR"));
 
-        if (shouldAutoSell) {
+        if (shouldAutoSell && s.hunters.length >= 1) {
           const g = RARITY_SELL_GOLD[hero.rarity] || 85;
           s.gold += g;
           autoSoldCount++;
@@ -1722,46 +1109,15 @@ app.post("/api/summon", requireAuth, (req, res) => {
 });
 
 function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel }) {
-  const pEff = getPlayerEffectiveStats(s);
-  const pBase = CLASS_BASE_STATS[s.playerClass] || CLASS_BASE_STATS["นักรบ"];
-  const secObj = s.secretClassUnlocked ? SECRET_CLASSES[s.playerClass] : null;
-  const equippedSkillObjs = (s.playerEquippedSkills || [])
-    .map((sid) => (s.skillInventory || []).find((x) => x.id === sid))
-    .filter(Boolean);
-  const playerSkills = equippedSkillObjs.length
-    ? equippedSkillObjs
-    : (CLASS_SKILLS[s.playerClass] || CLASS_SKILLS["นักรบ"]).slice(0, 2);
+  const orderedHunters = [
+    ...s.team.map((tid) => s.hunters.find((h) => h.id === tid)).filter(Boolean),
+    ...s.hunters.filter((h) => !s.team.includes(h.id))
+  ].slice(0, 4);
 
-  const playerUnit = {
-    hunterId: null,
-    isPlayer: true,
-    instanceId: "ally_player",
-    side: "ally",
-    charId: "player_monarch",
-    name: secObj ? `ตัวเรา [${secObj.name}]` : `ตัวเรา [${s.playerClass}]`,
-    rarity: secObj ? "SECRET" : "MONARCH",
-    role: s.playerClass,
-    theme: secObj?.theme || pBase.theme || "jinwoo",
-    maxHp: pEff.hp,
-    currentHp: pEff.hp,
-    shield: s.playerClass === "แทงก์" ? 45 : 0,
-    atk: pEff.atk,
-    def: pEff.def,
-    spd: pEff.spd,
-    skills: playerSkills,
-    passiveUsed: false
-  };
-
-  const orderedHunters = (s.team || [])
-    .map((tid) => s.hunters.find((h) => h.id === tid))
-    .filter(Boolean)
-    .slice(0, 4);
-
-  const squadUnits = orderedHunters.map((h, idx) => {
+  const team = orderedHunters.map((h, idx) => {
     const eff = getEffectiveStats(h, s.inventory);
     return {
       hunterId: h.id,
-      isPlayer: false,
       instanceId: "ally_" + idx,
       side: "ally",
       charId: h.charId || "default",
@@ -1783,8 +1139,6 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
     };
   });
 
-  const team = [playerUnit, ...squadUnits];
-
   const enemies = [
     {
       instanceId: "enemy_0",
@@ -1794,10 +1148,10 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
       rarity: mult >= 4.5 ? "SR" : "R",
       role: "นักรบ",
       theme: mult >= 4.5 ? "shadow" : "goblin",
-      maxHp: Math.round(135 * mult),
-      currentHp: Math.round(135 * mult),
+      maxHp: Math.round(130 * mult),
+      currentHp: Math.round(130 * mult),
       shield: 0,
-      atk: Math.round(23 * mult),
+      atk: Math.round(22 * mult),
       def: Math.round(10 * mult),
       spd: 12,
       skills: [CLASS_SKILLS["นักรบ"][0], CLASS_SKILLS["นักรบ"][1]]
@@ -1810,10 +1164,10 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
       rarity: mult >= 6 ? "UR" : "SSR",
       role: "จอมเวท",
       theme: mult >= 6 ? "dragon" : "brute",
-      maxHp: Math.round(215 * mult),
-      currentHp: Math.round(215 * mult),
+      maxHp: Math.round(205 * mult),
+      currentHp: Math.round(205 * mult),
       shield: 0,
-      atk: Math.round(30 * mult),
+      atk: Math.round(29 * mult),
       def: Math.round(14 * mult),
       spd: 15,
       skills: [CLASS_SKILLS["นักรบ"][2], CLASS_SKILLS["จอมเวท"][0]]
@@ -1998,8 +1352,7 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
         target.currentHp = Math.max(0, target.currentHp - hpLoss);
 
         const lethalAlly =
-          allowPermadeath && !target.isPlayer && target.side === "ally" && target.currentHp <= 0;
-        const koPlayer = target.isPlayer && target.currentHp <= 0;
+          allowPermadeath && target.side === "ally" && target.currentHp <= 0;
 
         events.push({
           type: "damage",
@@ -2013,9 +1366,7 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
           targetShield: target.shield,
           log: `${actor.name} ใช้ ${skill.name} ใส่ ${target.name} -${finalDmg}${
             isCrit ? " (CRIT!)" : ""
-          } (${target.currentHp}/${target.maxHp})${
-            lethalAlly ? " [ตายถาวร!]" : koPlayer ? " [หมดสติ - ไม่ตายถาวร]" : ""
-          }`
+          } (${target.currentHp}/${target.maxHp})${lethalAlly ? " [ตายถาวร!]" : ""}`
         });
 
         if (
@@ -2052,7 +1403,7 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
           const refDmg = Math.max(1, Math.round(finalDmg * 0.2));
           actor.currentHp = Math.max(0, actor.currentHp - refDmg);
           const lethalActor =
-            allowPermadeath && !actor.isPlayer && actor.side === "ally" && actor.currentHp <= 0;
+            allowPermadeath && actor.side === "ally" && actor.currentHp <= 0;
           events.push({
             type: "damage",
             attackerId: target.instanceId,
@@ -2072,13 +1423,10 @@ function simulateBattle(s, { title, danger, mult, allowPermadeath, enemyLabel })
     }
   }
 
-  const deadAllies = allowPermadeath
-    ? team.filter((a) => !a.isPlayer && a.currentHp <= 0)
-    : [];
+  const deadAllies = allowPermadeath ? team.filter((a) => a.currentHp <= 0) : [];
   const win = enemies.every((e) => e.currentHp <= 0);
   const mapUnit = (u) => ({
     instanceId: u.instanceId,
-    isPlayer: Boolean(u.isPlayer),
     name: u.name,
     rarity: u.rarity,
     role: u.role,
@@ -2134,6 +1482,9 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
     const repeatMode = Boolean(req.body && req.body.repeatMode);
 
     const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) {
+        throw new Error("ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อน");
+      }
       if (requestedIdx !== null && Number.isInteger(requestedIdx)) {
         if (requestedIdx < 0 || requestedIdx >= GATE_TIERS.length) {
           throw new Error("แรงก์เกตไม่ถูกต้อง");
@@ -2155,6 +1506,9 @@ app.post("/api/dungeon/clear", requireAuth, (req, res) => {
         s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
         s.team = s.team.filter((tid) => !deadSet.has(tid));
         s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) {
+          s.team = [s.hunters[0].id];
+        }
       }
 
       let reward = { gold: 0, exp: 0, gems: 0 };
@@ -2191,6 +1545,9 @@ app.post("/api/story/clear", requireAuth, (req, res) => {
     const repeatMode = Boolean(req.body && req.body.repeatMode);
 
     const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) {
+        throw new Error("ไม่มีฮันเตอร์เหลืออยู่ กรุณาอัญเชิญฮันเตอร์ใหม่ก่อน");
+      }
       if (requestedIdx !== null && Number.isInteger(requestedIdx)) {
         if (requestedIdx < 0 || requestedIdx >= STORY_CHAPTERS.length) {
           throw new Error("บทสตอรี่ไม่ถูกต้อง");
@@ -2212,6 +1569,9 @@ app.post("/api/story/clear", requireAuth, (req, res) => {
         s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
         s.team = s.team.filter((tid) => !deadSet.has(tid));
         s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) {
+          s.team = [s.hunters[0].id];
+        }
       }
 
       let reward = { gold: 0, exp: 0, gems: 0 };
@@ -2235,49 +1595,6 @@ app.post("/api/story/clear", requireAuth, (req, res) => {
   }
 });
 
-app.post("/api/tower/clear", requireAuth, (req, res) => {
-  try {
-    const out = loadAndSave(req.session.user.id, (s) => {
-      const floor = Math.max(1, Math.min(100, Number(s.towerFloor) || 1));
-      const mult = Number((1.15 + (floor - 1) * 0.14).toFixed(2));
-      const isBossFloor = floor % 5 === 0;
-
-      const battle = simulateBattle(s, {
-        title: `Demon Castle Tower · ชั้นที่ ${floor}${isBossFloor ? " (BOSS)" : ""}`,
-        danger: "ENDLESS TOWER · NO PERMADEATH",
-        mult,
-        allowPermadeath: false,
-        enemyLabel: isBossFloor ? `ผู้เฝ้าชั้นที่ ${floor}` : `อสูรหอคอยชั้น ${floor}`
-      });
-
-      let reward = { gold: 0, exp: 0, gems: 0 };
-      if (battle.win) {
-        reward = {
-          gold: 160 + floor * 38,
-          exp: 40 + floor * 9,
-          gems: isBossFloor ? 25 + Math.floor(floor / 5) * 3 : 6 + Math.floor(floor / 10)
-        };
-        s.gold += reward.gold;
-        s.gems += reward.gems;
-        s.materials.mat_shadow_shard = (Number(s.materials.mat_shadow_shard) || 0) + 1;
-        if (isBossFloor) {
-          s.materials.mat_mana_core = (Number(s.materials.mat_mana_core) || 0) + 1;
-          s.potions.potion_exp_lg = (Number(s.potions.potion_exp_lg) || 0) + 1;
-        }
-        grantExpAndRank(s, reward.exp);
-        if (s.towerFloor < 100) {
-          s.towerFloor = floor + 1;
-        }
-      }
-
-      return { win: battle.win, battle, reward, clearedFloor: floor, isBossFloor };
-    });
-    res.json(out);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
-});
-
 app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
   try {
     const out = loadAndSave(req.session.user.id, (s) => {
@@ -2285,6 +1602,7 @@ app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
         s.dailyDungeonDate = todayKey();
         s.dailyDungeonRunsLeft = 3;
       }
+      if (s.hunters.length === 0) throw new Error("ไม่มีฮันเตอร์ในบัญชี");
       if (s.dailyDungeonRunsLeft <= 0) {
         throw new Error("ใช้โควต้าดันเจี้ยนรายวันครบแล้ว (หรือซื้อบัตรรีเซ็ตในร้านค้า)");
       }
@@ -2303,6 +1621,7 @@ app.post("/api/daily-dungeon/run", requireAuth, (req, res) => {
         s.hunters = s.hunters.filter((h) => !deadSet.has(h.id));
         s.team = s.team.filter((tid) => !deadSet.has(tid));
         s.deadCount = (s.deadCount || 0) + battle.deadHunterIds.length;
+        if (s.team.length === 0 && s.hunters.length > 0) s.team = [s.hunters[0].id];
       }
 
       let reward = { gold: 0, exp: 0, gems: 0 };
@@ -2330,6 +1649,7 @@ app.post("/api/arena/fight", requireAuth, (req, res) => {
   try {
     const tier = Math.max(1, Math.min(5, Number(req.body.tier) || 1));
     const out = loadAndSave(req.session.user.id, (s) => {
+      if (s.hunters.length === 0) throw new Error("ต้องมีฮันเตอร์อย่างน้อย 1 ตัว");
       const battle = simulateBattle(s, {
         title: `Arena PvP · Bracket ${tier}`,
         danger: "NO PERMADEATH",
