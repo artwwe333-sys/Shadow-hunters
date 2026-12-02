@@ -21,6 +21,7 @@
 
       <div class="hud-resources">
         <div class="res-pill"><span>TEAM PWR</span><strong id="hudTeamPower">0</strong></div>
+        <div class="res-pill"><span>TOWER</span><strong id="hudTowerFloor">1F</strong></div>
         <div class="res-pill"><span>LV</span><strong id="level">1</strong> <small>(<span id="rank">E</span>)</small></div>
         <div class="res-pill"><span>EXP</span><strong id="exp">0/100</strong></div>
         <div class="res-pill gold"><span>GOLD</span><strong id="gold">0</strong></div>
@@ -41,29 +42,53 @@
     </nav>
 
     <main class="cat-stage">
-      <!-- หมวด 1: กองกำลัง & กระเป๋า (อุปกรณ์ / โพชั่น / วัตถุดิบ) -->
+      <!-- หมวด 1: กองกำลัง & กระเป๋า + ตัวเรา/คลาส/สกิล 3 ช่อง + ที่เก็บข้อมูล -->
       <div class="cat-pane active" data-pane="squad">
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ACTIVE SQUAD (สูงสุด 4 · ไม่มีตำแหน่งหัวหน้า)</h2>
-              <p>พลังทีมรวม: <b id="teamPower">0</b></p>
+              <h2>PLAYER AVATAR · CLASS & 3 SKILL SLOTS (ห้ามถอดออก · ไม่ตายถาวร)</h2>
+              <p id="playerClassSummary">คลาส: นักรบ ขั้น 1 · คลาสลับ: ยังไม่ปลดล็อก</p>
+              <p id="playerSecretReq" class="card-sub">เงื่อนไขคลาสลับ: -</p>
             </div>
             <div class="head-actions">
-              <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
-              <span class="mini-stat">ทีม: <b id="teamCount">0/4</b></span>
-              <button type="button" id="autoSquadBtn" class="btn btn-cyan">AUTO SQUAD (จัดทีมอัตโนมัติ)</button>
-              <button type="button" id="saveTeamBtn" class="btn btn-crimson">บันทึกทีม</button>
+              <select id="playerClassSelect">
+                <option value="นักรบ">คลาส: นักรบ</option>
+                <option value="นักฆ่า">คลาส: นักฆ่า</option>
+                <option value="แทงก์">คลาส: แทงก์</option>
+                <option value="จอมเวท">คลาส: จอมเวท</option>
+                <option value="ฮีลเลอร์">คลาส: ฮีลเลอร์</option>
+              </select>
+              <button type="button" id="promoteClassBtn" class="btn btn-cyan">พัฒนาขั้นคลาส</button>
+              <button type="button" id="toggleSecretClassBtn" class="btn btn-crimson">สลับคลาสลับ</button>
+              <button type="button" id="autoEquipSkillBtn" class="btn btn-cyan">ใส่สกิลอัตโนมัติ (3 ช่อง)</button>
             </div>
           </div>
-          <div id="teamSlotsRow" class="squad-grid"></div>
+          <div id="playerEquippedSkillsRow" class="squad-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px;"></div>
+          <div id="playerOwnedSkillsList" class="roster-grid"></div>
         </section>
 
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ROSTER · LEVEL UP · SELL</h2>
-              <p>คลิกการ์ดเพื่อจัดเข้าทีม · อัพเลเวล หรือขายตัวละครรับ Gold</p>
+              <h2>ACTIVE SQUAD (สูงสุด 5: ตัวเรา 1 + ลูกทีม 4)</h2>
+              <p>พลังทีมรวม: <b id="teamPower">0</b></p>
+            </div>
+            <div class="head-actions">
+              <span class="mini-stat">ลูกทีมรอดชีวิต: <b id="hunterCount">0</b></span>
+              <span class="mini-stat">ทีม: <b id="teamCount">1/5</b></span>
+              <button type="button" id="autoSquadBtn" class="btn btn-cyan">AUTO SQUAD (จัดทีมอัตโนมัติ)</button>
+              <button type="button" id="saveTeamBtn" class="btn btn-crimson">บันทึกทีม</button>
+            </div>
+          </div>
+          <div id="teamSlotsRow" class="squad-grid" style="grid-template-columns:repeat(5,1fr);"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ROSTER · LEVEL UP · STAR UP · SELL</h2>
+              <p>คลิกการ์ดเพื่อจัดเข้าทีม · อัพเลเวล · อัพดาวตัวซ้ำ หรือขายตัวละครรับ Gold</p>
             </div>
             <div class="search-bar">
               <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
@@ -92,12 +117,13 @@
           <div class="panel-head">
             <div>
               <h2>INVENTORY BAG — เป้าหมาย: <b id="equipTargetLabel">-</b></h2>
-              <p>แยกหมวดหมู่กระเป๋า: อุปกรณ์, โพชั่น และวัตถุดิบ</p>
+              <p>3 ช่องสวมใส่ (อาวุธ / เกราะ / เครื่องประดับ) · ตีบวก (+0..+5 ไม่แตก / +6+ มีโอกาสแตก) · หลอม 3 ชิ้น</p>
             </div>
             <div class="head-actions">
               <button type="button" id="bagTabEquipBtn" class="btn btn-cyan">อุปกรณ์</button>
               <button type="button" id="bagTabPotionBtn" class="btn btn-ghost">โพชั่น</button>
               <button type="button" id="bagTabMatBtn" class="btn btn-ghost">วัตถุดิบ</button>
+              <button type="button" id="bagTabVaultBtn" class="btn btn-ghost">ที่เก็บข้อมูล</button>
             </div>
           </div>
 
@@ -108,6 +134,7 @@
                 <option value="ALL">ทุกช่องสวมใส่</option>
                 <option value="weapon">อาวุธ (Weapon)</option>
                 <option value="armor">เกราะ (Armor)</option>
+                <option value="accessory">เครื่องประดับ (Accessory)</option>
               </select>
               <select id="filterEquipRaritySelect">
                 <option value="ALL">ทุกแรงก์อุปกรณ์</option>
@@ -117,6 +144,7 @@
                 <option value="R">R</option>
               </select>
               <button type="button" id="autoEquipBtn" class="btn btn-cyan">AUTO EQUIP (สวมอัตโนมัติ)</button>
+              <button type="button" id="smeltSelectedBtn" class="btn btn-crimson">หลอมอุปกรณ์ที่เลือก (0/3)</button>
             </div>
             <div id="equipList" class="roster-grid"></div>
           </div>
@@ -128,20 +156,28 @@
           <div id="bagMatSection" style="display:none;">
             <div id="materialList" class="roster-grid"></div>
           </div>
+
+          <div id="bagVaultSection" style="display:none;">
+            <p class="card-sub" style="margin-bottom:8px;"><b>ฮันเตอร์ในที่เก็บข้อมูล</b></p>
+            <div id="vaultHunterList" class="roster-grid" style="margin-bottom:12px;"></div>
+            <p class="card-sub" style="margin-bottom:8px;"><b>อุปกรณ์ในที่เก็บข้อมูล</b></p>
+            <div id="vaultEquipList" class="roster-grid"></div>
+          </div>
         </section>
       </div>
 
-      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร หรือ กาชาอุปกรณ์ + 1/10/50/100x + ออโต้สุ่ม + ออโต้ขาย -->
+      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร / กาชาอุปกรณ์ / กาชาสกิลตัวเรา -->
       <div class="cat-pane" data-pane="summon">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2>SELECT GACHA BANNER · เลือกตู้กาชา</h2>
-              <p>เลือกเปิดได้ทั้งกาชาตัวละคร และกาชาอุปกรณ์ (สุ่มได้ 1, 10, 50, 100 ครั้ง)</p>
+              <p>เลือกเปิดได้ทั้งกาชาตัวละคร กาชาอุปกรณ์ และกาชาสกิลตัวเรา</p>
             </div>
             <div class="head-actions">
               <button type="button" id="pickCharacterGachaBtn" class="btn btn-crimson">เปิดกาชาตัวละคร</button>
               <button type="button" id="pickEquipGachaBtn" class="btn btn-cyan">เปิดกาชาอุปกรณ์</button>
+              <button type="button" id="pickSkillGachaBtn" class="btn btn-ghost">เปิดกาชาสกิลตัวเรา</button>
             </div>
           </div>
         </section>
@@ -172,7 +208,7 @@
         <section id="equipGachaBox" class="panel" style="display:none;">
           <div class="panel-head">
             <div>
-              <h2>GEAR GACHA · กาชาอุปกรณ์</h2>
+              <h2>GEAR GACHA · กาชาอุปกรณ์ (อาวุธ / เกราะ / เครื่องประดับ)</h2>
               <p id="equipRatesLine">เรทอุปกรณ์: R 50% · SR 30% · SSR 15% · UR 5%</p>
             </div>
             <div class="head-actions">
@@ -193,12 +229,43 @@
               <button type="button" id="autoEquipGoldBtn" class="btn btn-ghost">AUTO GEAR (GOLD)</button>
             </div>
           </div>
-          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์ 1x / 10x / 50x / 100x หรือ AUTO GEAR เพื่อรับอาวุธ/เกราะ</div>
+          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์ 1x / 10x / 50x / 100x หรือ AUTO GEAR เพื่อรับอาวุธ/เกราะ/เครื่องประดับ</div>
+        </section>
+
+        <section id="skillGachaBox" class="panel" style="display:none;">
+          <div class="panel-head">
+            <div>
+              <h2>PLAYER SKILL GACHA · กาชาสกิลตัวเรา</h2>
+              <p>สุ่มสกิลสำหรับตัวเรา (ใส่ได้ 3 สกิล) · ตั้งออโต้ขายและออโต้สุ่มได้</p>
+            </div>
+            <div class="head-actions">
+              <select id="autoSellSkillSelect">
+                <option value="NONE">ออโต้ขายสกิล: ปิด</option>
+                <option value="R">ออโต้ขายสกิล: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายสกิล: แรงก์ R + SR</option>
+                <option value="R_SR_SSR">ออโต้ขายสกิล: แรงก์ R + SR + SSR</option>
+              </select>
+              <button type="button" class="btn btn-crimson" onclick="rollPlayerSkillBatch(1)">สุ่มสกิล 1x (15 Gems)</button>
+              <button type="button" class="btn btn-crimson" onclick="rollPlayerSkillBatch(10)">สุ่มสกิล 10x (150 Gems)</button>
+              <button type="button" id="autoSkillBtn" class="btn btn-cyan">AUTO SKILL</button>
+            </div>
+          </div>
+          <div id="skillBanner" class="summon-banner">กดสุ่มสกิล 1x / 10x หรือ AUTO SKILL เพื่อรับสกิลให้ตัวเรา</div>
         </section>
       </div>
 
-      <!-- หมวด 3: ศูนย์รวมด่าน (เกต 14 ด่าน + สตอรี่ 6 บท + รายวัน + Arena) -->
+      <!-- หมวด 3: ศูนย์รวมด่าน (เกต + สตอรี่ + หอคอยไร้ที่สิ้นสุด + รายวัน + Arena) -->
       <div class="cat-pane" data-pane="gates">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ENDLESS TRIAL TOWER · หอคอยทดสอบไร้ที่สิ้นสุด</h2>
+              <p>ชั้นปัจจุบัน: <b id="towerFloorLabel">ชั้นที่ 1</b> · พลังแนะนำ: <b id="towerRecPower">180</b> · ไม่ตายถาวร</p>
+            </div>
+            <button type="button" id="clearTowerBtn" class="btn btn-danger-glow">ขึ้นหอคอยชั้นถัดไป</button>
+          </div>
+        </section>
+
         <section class="panel">
           <div class="panel-head">
             <div>
