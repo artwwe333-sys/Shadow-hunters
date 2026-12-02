@@ -3,41 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SHADOW HUNTER — Category UI</title>
+  <title>SHADOW HUNTER — Game</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
-
-  <section id="auth" class="auth-shell">
-    <div class="auth-panel">
-      <div class="brand-row">
-        <span class="skull-dot">☠</span>
-        <div>
-          <h1 class="brand-title">SHADOW HUNTER</h1>
-          <div class="brand-sub">PERMADEATH GATES · GEAR · GUILD · ARENA</div>
-        </div>
-      </div>
-
-      <div class="tabs">
-        <button type="button" class="tab active" data-auth="login">เข้าสู่ระบบ</button>
-        <button type="button" class="tab" data-auth="register">สมัครสมาชิก</button>
-      </div>
-
-      <form id="authForm" class="auth-form">
-        <label>
-          <span>ชื่อผู้ใช้</span>
-          <input id="username" name="username" type="text" required autocomplete="username" placeholder="กรอกชื่อฮันเตอร์..." />
-        </label>
-        <label>
-          <span>รหัสผ่าน</span>
-          <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="อย่างน้อย 8 ตัวอักษร" />
-        </label>
-        <div id="authError" class="err-msg"></div>
-        <button id="authSubmit" type="submit" class="btn btn-crimson full">เข้าสู่ระบบ</button>
-      </form>
-    </div>
-  </section>
 
   <section id="game" class="game-shell" hidden>
     <header class="hud-bar">
@@ -69,7 +39,6 @@
     </nav>
 
     <main class="cat-stage">
-      <!-- หมวด 1: กองกำลัง & อุปกรณ์ -->
       <div class="cat-pane active" data-pane="squad">
         <section class="panel">
           <div class="panel-head">
@@ -131,7 +100,6 @@
         </section>
       </div>
 
-      <!-- หมวด 2: อัญเชิญ & เกต -->
       <div class="cat-pane" data-pane="gates">
         <section class="panel">
           <div class="panel-head">
@@ -159,7 +127,6 @@
         </section>
       </div>
 
-      <!-- หมวด 3: ดันเจี้ยนรายวัน & PvP -->
       <div class="cat-pane" data-pane="arena">
         <section class="panel">
           <div class="panel-head">
@@ -182,7 +149,6 @@
         </section>
       </div>
 
-      <!-- หมวด 4: ล็อกอิน & ร้านค้า -->
       <div class="cat-pane" data-pane="shop">
         <section class="panel">
           <div class="panel-head">
@@ -206,7 +172,6 @@
         </section>
       </div>
 
-      <!-- หมวด 5: กิล & แชท -->
       <div class="cat-pane" data-pane="guild">
         <section class="panel">
           <div class="panel-head">
