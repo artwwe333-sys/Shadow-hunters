@@ -33,13 +33,15 @@
 
     <nav class="cat-nav" aria-label="หมวดหมู่ระบบ">
       <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & อุปกรณ์</button>
-      <button type="button" class="cat-btn" data-cat="gates">อัญเชิญ & เกต</button>
-      <button type="button" class="cat-btn" data-cat="arena">ดันเจี้ยนรายวัน & PvP</button>
+      <button type="button" class="cat-btn" data-cat="summon">อัญเชิญ & อุปกรณ์</button>
+      <button type="button" class="cat-btn" data-cat="gates">ศูนย์รวมด่าน & สตอรี่</button>
+      <button type="button" class="cat-btn" data-cat="missions">ภารกิจ</button>
       <button type="button" class="cat-btn" data-cat="shop">ล็อกอิน & ร้านค้า</button>
       <button type="button" class="cat-btn" data-cat="guild">กิล & แชท</button>
     </nav>
 
     <main class="cat-stage">
+      <!-- หมวด 1: กองกำลัง & สวมใส่อุปกรณ์ -->
       <div class="cat-pane active" data-pane="squad">
         <section class="panel">
           <div class="panel-head">
@@ -60,7 +62,7 @@
           <div class="panel-head">
             <div>
               <h2>ROSTER & LEVEL UP</h2>
-              <p>แสดงพลังต่อสู้และสเตตัสของฮันเตอร์แต่ละตัว · กดอัพเลเวลหรือเลือกสวมใส่อุปกรณ์</p>
+              <p>แสดงพลังต่อสู้และสเตตัสฮันเตอร์ · กดอัพเลเวลหรือเลือกสวมใส่อุปกรณ์</p>
             </div>
             <div class="search-bar">
               <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
@@ -87,27 +89,23 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>EQUIPMENT & GEAR GACHA</h2>
-              <p>คลิกอุปกรณ์เพื่อสวมใส่/ถอดให้: <b id="equipTargetLabel">-</b></p>
-            </div>
-            <div class="head-actions">
-              <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
-              <button type="button" id="rollEquipGoldBtn" class="btn btn-ghost">สุ่มอุปกรณ์ (250 Gold)</button>
+              <h2>EQUIPPED GEAR — สวมใส่ให้: <b id="equipTargetLabel">-</b></h2>
+              <p>คลิกอุปกรณ์เพื่อสวมใส่หรือถอดออก</p>
             </div>
           </div>
-          <div id="equipBanner" class="summon-banner">เลือกฮันเตอร์ใน Roster เพื่อดู/สวมใส่อุปกรณ์</div>
-          <div id="equipList" class="roster-grid" style="margin-top:10px;"></div>
+          <div id="equipList" class="roster-grid"></div>
         </section>
       </div>
 
-      <div class="cat-pane" data-pane="gates">
+      <!-- หมวด 2: สุ่มฮันเตอร์ + สุ่มอุปกรณ์ อยู่หมวดเดียวกัน -->
+      <div class="cat-pane" data-pane="summon">
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>SUMMON ALTAR</h2>
+              <h2>SUMMON ALTAR · สุ่มฮันเตอร์</h2>
               <p>อัญเชิญฮันเตอร์สุ่มสกิล & พาสซีพ (ใช้ <b>10 Gems</b> · การันตี UR ที่ 35 โรล)</p>
             </div>
-            <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10)</button>
+            <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10 GEMS)</button>
           </div>
           <div id="summonResult" class="summon-banner">กด SUMMON เพื่ออัญเชิญฮันเตอร์เข้าสู่กองกำลัง</div>
         </section>
@@ -115,19 +113,45 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>GATE RAID — <span id="homeFloor">E-Rank Gate #1</span></h2>
+              <h2>GEAR GACHA · สุ่มอุปกรณ์</h2>
+              <p>สุ่มอาวุธและเกราะเพิ่ม HP / ATK / DEF ให้ฮันเตอร์</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
+              <button type="button" id="rollEquipGoldBtn" class="btn btn-ghost">สุ่มอุปกรณ์ (250 Gold)</button>
+            </div>
+          </div>
+          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์เพื่อรับอาวุธหรือเกราะเข้าคลัง</div>
+        </section>
+      </div>
+
+      <!-- หมวด 3: รวมด่านทั้งหมด (เกต 14 ด่าน + สตอรี่ Solo Leveling + รายวัน + Arena) -->
+      <div class="cat-pane" data-pane="gates">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>GATE RAID (14 ด่าน) — <span id="homeFloor">E-Rank Gate #1</span></h2>
               <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">140</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
-              <button type="button" id="autoGateBtn" class="btn btn-cyan">AUTO RAID</button>
+              <button type="button" id="repeatGateBtn" class="btn btn-cyan">REPEAT AUTO</button>
             </div>
           </div>
           <div id="gateCardsGrid" class="gate-list"></div>
         </section>
-      </div>
 
-      <div class="cat-pane" data-pane="arena">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>SOLO LEVELING STORY (6 บท) — <span id="activeStoryTitle">บทที่ 1</span></h2>
+              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">180</b></p>
+            </div>
+            <button type="button" id="clearStoryBtn" class="btn btn-crimson">ลุยด่านสตอรี่</button>
+          </div>
+          <div id="storyCardsGrid" class="gate-list"></div>
+        </section>
+
         <section class="panel">
           <div class="panel-head">
             <div>
@@ -149,6 +173,20 @@
         </section>
       </div>
 
+      <!-- หมวด 4: ภารกิจ -->
+      <div class="cat-pane" data-pane="missions">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>HUNTER MISSIONS · ภารกิจสมาคม</h2>
+              <p>ทำเงื่อนไขให้ครบตามกำหนดเพื่อรับ Gold และ Gems</p>
+            </div>
+          </div>
+          <div id="missionList" class="gate-list"></div>
+        </section>
+      </div>
+
+      <!-- หมวด 5: ล็อกอิน & ร้านค้า -->
       <div class="cat-pane" data-pane="shop">
         <section class="panel">
           <div class="panel-head">
@@ -172,6 +210,7 @@
         </section>
       </div>
 
+      <!-- หมวด 6: กิล & แชท -->
       <div class="cat-pane" data-pane="guild">
         <section class="panel">
           <div class="panel-head">
