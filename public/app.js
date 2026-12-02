@@ -103,7 +103,7 @@ function render(){
   }).join("");
 }
 
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&","<":"<",">":">",'"':""","'":"'"}[c]))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function showPage(p){document.querySelectorAll(".page").forEach(x=>x.hidden=x.id!=="page-"+p);document.querySelectorAll(".navbtn").forEach(x=>x.classList.toggle("active",x.dataset.page===p))}
 document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
 
@@ -117,7 +117,6 @@ $("summonBtn").onclick=async()=>{
   }catch(e){toast(e.message)}
 };
 
-// เล่นอนิเมชั่นการต่อสู้ในดันเจี้ยน
 function playDungeonAnimation(data, onFinish){
   const old = document.getElementById("battleArenaModal");
   if(old) old.remove();
