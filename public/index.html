@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SHADOW HUNTER — Gate, Gear, Guild &amp; PvP</title>
+  <title>SHADOW HUNTER — Category UI</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -60,8 +60,17 @@
       </div>
     </header>
 
-    <main class="main-grid">
-      <div class="left-col">
+    <nav class="cat-nav" aria-label="หมวดหมู่ระบบ">
+      <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & อุปกรณ์</button>
+      <button type="button" class="cat-btn" data-cat="gates">อัญเชิญ & เกต</button>
+      <button type="button" class="cat-btn" data-cat="arena">ดันเจี้ยนรายวัน & PvP</button>
+      <button type="button" class="cat-btn" data-cat="shop">ล็อกอิน & ร้านค้า</button>
+      <button type="button" class="cat-btn" data-cat="guild">กิล & แชท</button>
+    </nav>
+
+    <main class="cat-stage">
+      <!-- หมวด 1: กองกำลัง & อุปกรณ์ -->
+      <div class="cat-pane active" data-pane="squad">
         <section class="panel">
           <div class="panel-head">
             <div>
@@ -70,7 +79,8 @@
             </div>
             <div class="head-actions">
               <span class="mini-stat">รอดชีวิต: <b id="hunterCount">0</b></span>
-              <span class="mini-stat">พลังหัวหน้า: <b id="mainPower">0</b></span>
+              <span class="mini-stat">หัวหน้า: <b id="mainHunterName">-</b> (PWR <b id="mainPower">0</b>)</span>
+              <span class="mini-stat">ทีม: <b id="teamCount">0/4</b></span>
               <button type="button" id="saveTeamBtn" class="btn btn-cyan">บันทึกทีม</button>
             </div>
           </div>
@@ -80,8 +90,8 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>ROSTER &amp; LEVEL UP</h2>
-              <p>หัวหน้าทีม: <b id="mainHunterName">-</b> · ทีม <b id="teamCount">0/4</b></p>
+              <h2>ROSTER & LEVEL UP</h2>
+              <p>ค้นหาฮันเตอร์ อัพเลเวล หรือเลือกตัวละครเป้าหมายเพื่อสวมใส่อุปกรณ์</p>
             </div>
             <div class="search-bar">
               <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
@@ -108,8 +118,8 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>EQUIPMENT &amp; GEAR GACHA</h2>
-              <p>คลิกอุปกรณ์เพื่อสวมใส่ให้ฮันเตอร์ในทีม (<b id="equipTargetLabel">-</b>)</p>
+              <h2>EQUIPMENT & GEAR GACHA</h2>
+              <p>คลิกอุปกรณ์เพื่อสวมใส่/ถอดให้: <b id="equipTargetLabel">-</b></p>
             </div>
             <div class="head-actions">
               <button type="button" id="rollEquipGemBtn" class="btn btn-cyan">สุ่มอุปกรณ์ (10 Gems)</button>
@@ -121,12 +131,13 @@
         </section>
       </div>
 
-      <div class="right-col">
+      <!-- หมวด 2: อัญเชิญ & เกต -->
+      <div class="cat-pane" data-pane="gates">
         <section class="panel">
           <div class="panel-head">
             <div>
               <h2>SUMMON ALTAR</h2>
-              <p>อัญเชิญฮันเตอร์สุ่มสกิล &amp; พาสซีพ (ใช้ <b>10 Gems</b>)</p>
+              <p>อัญเชิญฮันเตอร์สุ่มสกิล & พาสซีพ (ใช้ <b>10 Gems</b> · การันตี UR ที่ 35 โรล)</p>
             </div>
             <button type="button" id="summonBtn" class="btn btn-crimson">SUMMON (10)</button>
           </div>
@@ -137,7 +148,7 @@
           <div class="panel-head">
             <div>
               <h2>GATE RAID — <span id="homeFloor">E-Rank Gate #1</span></h2>
-              <p>เกตปัจจุบัน: <b id="floor">E-Rank Gate #1</b> · 10 ระดับความยาก</p>
+              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · 10 ระดับความแข็งแกร่ง (Permadeath)</p>
             </div>
             <div class="head-actions">
               <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
@@ -146,18 +157,33 @@
           </div>
           <div id="gateCardsGrid" class="gate-list"></div>
         </section>
+      </div>
+
+      <!-- หมวด 3: ดันเจี้ยนรายวัน & PvP -->
+      <div class="cat-pane" data-pane="arena">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>DAILY DUNGEON · หอคอยผลึกมานา</h2>
+              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ชนะรับ Gold, Gems และดรอปอุปกรณ์ (Permadeath)</p>
+            </div>
+            <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
+          </div>
+        </section>
 
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>DAILY DUNGEON &amp; ARENA PVP</h2>
-              <p>ดันเจี้ยนรายวันเหลือ: <b id="dailyRunsLeft">3</b> ครั้ง · อารีน่า PvP <b>ไม่มีตายถาวร</b></p>
+              <h2>ARENA PVP</h2>
+              <p>ประลองฝีมือกับคู่แข่ง 5 ระดับ · <b>ไม่มีตัวละครตายถาวร</b></p>
             </div>
-            <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
           </div>
           <div id="arenaGrid" class="gate-list"></div>
         </section>
+      </div>
 
+      <!-- หมวด 4: ล็อกอิน & ร้านค้า -->
+      <div class="cat-pane" data-pane="shop">
         <section class="panel">
           <div class="panel-head">
             <div>
@@ -173,12 +199,15 @@
           <div class="panel-head">
             <div>
               <h2>SHOP — ร้านค้าสมาคม</h2>
-              <p>ใช้ Gold ซื้อเพชร บัตรรีเซ็ตดันเจี้ยน หรือกล่องสุ่มอุปกรณ์</p>
+              <p>ใช้ Gold ซื้อเพชร บัตรรีเซ็ตดันเจี้ยนรายวัน หรือกล่องสุ่มอุปกรณ์</p>
             </div>
           </div>
           <div id="shopList" class="gate-list"></div>
         </section>
+      </div>
 
+      <!-- หมวด 5: กิล & แชท -->
+      <div class="cat-pane" data-pane="guild">
         <section class="panel">
           <div class="panel-head">
             <div>
@@ -196,7 +225,7 @@
 
         <section class="panel">
           <div class="chat-head">
-            <b>GUILD CHAT</b>
+            <b>GUILD & GLOBAL CHAT</b>
             <span class="online-count">ออนไลน์: <span id="onlineList">กำลังโหลด...</span></span>
           </div>
           <div id="chatLog" class="chat-box"></div>
