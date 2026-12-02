@@ -1,4 +1,3 @@
-let authMode = "login";
 let activeCategory = "squad";
 let save = null;
 let socket = null;
@@ -18,7 +17,7 @@ function esc(s) {
     .replaceAll("&", "&")
     .replaceAll("<", "<")
     .replaceAll(">", ">")
-    .replaceAll('"', '"')
+    .replaceAll('"', """)
     .replaceAll("'", "'");
 }
 
@@ -39,6 +38,10 @@ async function api(url, options = {}) {
     ...options
   });
   const d = await r.json();
+  if (r.status === 401) {
+    window.location.replace("/login.html");
+    throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+  }
   if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
   return d;
 }
@@ -141,29 +144,6 @@ function renderCharacterSprite(theme, isEnemy = false) {
   document.head.appendChild(style);
 })();
 
-function setAuthMode(m) {
-  authMode = m;
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.auth === m));
-  $("authSubmit").textContent = m === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก";
-  $("password").autocomplete = m === "login" ? "current-password" : "new-password";
-  $("authError").textContent = "";
-}
-document.querySelectorAll(".tab").forEach((b) => { b.onclick = () => setAuthMode(b.dataset.auth); });
-
-$("authForm").onsubmit = async (e) => {
-  e.preventDefault();
-  $("authError").textContent = "";
-  try {
-    await api("/api/" + authMode, {
-      method: "POST",
-      body: JSON.stringify({ username: $("username").value, password: $("password").value })
-    });
-    await enterGame();
-  } catch (err) {
-    $("authError").textContent = err.message;
-  }
-};
-
 async function refreshGuildBoard() {
   try {
     const d = await api("/api/guild/list");
@@ -176,8 +156,7 @@ async function refreshGuildBoard() {
 async function enterGame() {
   const me = await api("/api/me");
   if (!me.user) {
-    $("auth").hidden = false;
-    $("game").hidden = true;
+    window.location.replace("/login.html");
     return;
   }
   const data = await api("/api/save");
@@ -188,7 +167,6 @@ async function enterGame() {
   guildInfo = data.guild || null;
   if (!selectedHunterId && save.hunters.length) selectedHunterId = save.hunters[0].id;
 
-  $("auth").hidden = true;
   $("game").hidden = false;
   $("userBadge").textContent = me.user.username;
   $("welcome").textContent = "ยินดีต้อนรับ " + me.user.username;
@@ -827,10 +805,8 @@ async function runArena(tier) {
 $("logout").onclick = async () => {
   stopAutoRaid();
   if (socket) socket.disconnect();
-  await api("/api/logout", { method: "POST" });
-  $("auth").hidden = false;
-  $("game").hidden = true;
-  $("userBadge").textContent = "GUEST";
+  await fetch("/api/logout", { method: "POST" });
+  window.location.replace("/login.html");
 };
 
 function connectSocket() {
@@ -863,8 +839,6 @@ $("chatForm").onsubmit = (e) => {
   }
 };
 
-api("/api/me")
-  .then((d) => {
-    if (d.user) enterGame();
-  })
-  .catch(() => {});
+enterGame().catch(() => {
+  window.location.replace("/login.html");
+});
