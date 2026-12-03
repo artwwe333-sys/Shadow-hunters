@@ -39,11 +39,11 @@ const $ = (id) => document.getElementById(id);
 
 function esc(s) {
   return String(s ?? "")
-    .replaceAll("&", "&")
-    .replaceAll("<", "<")
-    .replaceAll(">", ">")
-    .replaceAll('"', '"')
-    .replaceAll("'", "'");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function fmtNum(n) {
@@ -70,7 +70,9 @@ async function api(url, options = {}) {
     // window.location.replace("/login.html");
     throw new Error("401 ที่ " + url);
   }
-
+  if (!r.ok) {
+    throw new Error(d.error || "เกิดข้อผิดพลาด");
+  }
   return d;
 }
 
@@ -120,11 +122,10 @@ $("bagTabVaultBtn").onclick = () => setBagTab("vault");
 function getEffectiveEquipStats(eq) {
   const base = eq?.stats || { hp: 0, atk: 0, def: 0 };
   const plus = Math.max(0, Number(eq?.plus) || 0);
-  // ใช้สูตรสมดุลใหม่จาก game-balance.js
-  const scale = typeof GameBalance !== "undefined" 
-    ? GameBalance.getEquipPlusMultiplier(plus) 
+  const scale = typeof GameBalance !== "undefined"
+    ? GameBalance.getEquipPlusMultiplier(plus)
     : (1 + plus * 0.16);
-    
+
   return {
     hp: Math.round(Number(base.hp || 0) * scale),
     atk: Math.round(Number(base.atk || 0) * scale),
@@ -137,12 +138,11 @@ function getEffectiveStats(h, inventory = []) {
     return { ...h.stats };
   }
   const base = h.stats || { hp: 125, atk: 26, def: 14, spd: 12 };
-  
-  // ใช้สูตรคูณเลเวลและดาวแบบใหม่ (เล่นได้ยาวขึ้นไม่ตันไว)
+
   const lvScale = typeof GameBalance !== "undefined"
     ? GameBalance.getLevelMultiplier(h.level)
     : (1 + ((h.level || 1) - 1) * 0.17);
-    
+
   const starScale = typeof GameBalance !== "undefined"
     ? GameBalance.getStarMultiplier(h.stars)
     : (1 + (Math.max(1, Number(h.stars) || 1) - 1) * 0.18);
@@ -168,8 +168,7 @@ function getEffectiveStats(h, inventory = []) {
 function calcHunterPower(h, inventory = []) {
   const eff = getEffectiveStats(h, inventory);
   let rawPower = eff.hp * 0.4 + eff.atk * 2.5 + eff.def * 1.5 + eff.spd;
-  
-  // บวกโบนัสจากสมุดภาพสะสม (Codex)
+
   if (typeof GameBalance !== "undefined" && save?.hunters) {
     rawPower *= GameBalance.calculateCodexMultiplier(save.hunters);
   }
@@ -1798,11 +1797,11 @@ enterGame().catch(() => {
 // อัปเดตหน้าต่าง AFK Reward อัตโนมัติ
 // ==========================================
 setInterval(() => {
-    if (typeof GameFeatures !== "undefined" && save) {
-        const afk = GameFeatures.getAfkStatus();
-        const el = document.getElementById("afk-status-text");
-        if (el) {
-            el.textContent = `สะสมแล้ว ${afk.minutes} นาที: +${fmtNum(afk.gold)} Gold | +${fmtNum(afk.exp)} EXP`;
-        }
+  if (typeof GameFeatures !== "undefined" && save) {
+    const afk = GameFeatures.getAfkStatus();
+    const el = document.getElementById("afk-status-text");
+    if (el) {
+      el.textContent = `สะสมแล้ว ${afk.minutes} นาที: +${fmtNum(afk.gold)} Gold | +${fmtNum(afk.exp)} EXP`;
     }
+  }
 }, 5000);
