@@ -44,6 +44,15 @@
     <main class="cat-stage">
       <!-- หมวด 1: กองกำลัง & กระเป๋า + ตัวเรา/คลาส/สกิล 3 ช่อง + ที่เก็บข้อมูล -->
       <div class="cat-pane active" data-pane="squad">
+        <section class="feature-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <b style="font-size:13px;">⏱ AFK REWARD</b>
+              <div id="afk-status-text" class="card-sub">กำลังคำนวณรางวัล AFK...</div>
+            </div>
+          </div>
+        </section>
+
         <section class="panel">
           <div class="panel-head">
             <div>
@@ -387,8 +396,8 @@
   </section>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="game-balance.js"></script>
-  <script src="game-features.js"></script>
+  <script src="/game-balance.js"></script>
+  <script src="/game-features.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
