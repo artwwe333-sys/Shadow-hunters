@@ -64,10 +64,13 @@ async function api(url, options = {}) {
   });
   const d = await r.json();
   if (r.status === 401) {
-    window.location.replace("/login.html");
-    throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+    console.error("API 401 Error ที่เส้นทาง:", url);
+    toast("⚠️ พบปัญหาเซสชันที่: " + url);
+    // คอมเมนต์บรรทัดเด้งออกไว้ชั่วคราว เพื่อดูว่าตัวไหนพัง
+    // window.location.replace("/login.html");
+    throw new Error("401 ที่ " + url);
   }
-  if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
+
   return d;
 }
 
