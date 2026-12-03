@@ -35,9 +35,20 @@ $("authForm").onsubmit = async (e) => {
   }
 };
 
-fetch("/api/me")
-  .then((r) => r.json())
+
+fetch("/api/me", { credentials: "include" })
+  .then((r) => {
+    if (!r.ok) return null;
+    return r.json();
+  })
   .then((d) => {
-    if (d.user) window.location.replace("/");
+    if (d && d.user) {
+      // ป้องกันการเด้งวนลูปกับหน้าเกม
+      const lastBounce = Number(sessionStorage.getItem("sh_login_bounce") || 0);
+      if (Date.now() - lastBounce > 3000) {
+        sessionStorage.setItem("sh_login_bounce", Date.now());
+        window.location.replace("/");
+      }
+    }
   })
   .catch(() => {});
