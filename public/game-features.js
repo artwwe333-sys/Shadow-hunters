@@ -1,103 +1,49 @@
-// game-features.js - ระบบเสริมเพื่อดึงดูดผู้เล่นระยะยาว
 const GameFeatures = {
-  initStarterPack(playerData) {
-    if (!playerData) return;
-    if (!playerData.hasClaimedStarter) {
-      playerData.gold = (playerData.gold || 0) + 1500;
-      playerData.gems = (playerData.gems || 0) + 300;
-      playerData.items = playerData.items || {};
-      playerData.items.reviveScroll = (playerData.items.reviveScroll || 0) + 2;
-      playerData.hasClaimedStarter = true;
-      playerData.lastAfkTime = Date.now();
-      this.showNotification("🎁 ยินดีต้อนรับ! รับทุนเริ่มต้น 1,500G, 300 Gems และใบชุบชีวิต 2 ใบ!");
+    getAfkStatus() {
+        if (!save || !save.lastAfkTime) return { minutes: 0, gold: 0, exp: 0 };
+        const diffMinutes = Math.floor((Date.now() - Number(save.lastAfkTime)) / 60000);
+        if (diffMinutes < 1) return { minutes: 0, gold: 0, exp: 0 };
+
+        const cappedMinutes = Math.min(diffMinutes, 720);
+        const mult = Math.max(1, (Number(save.gateIndex) || 0) + 1);
+        return {
+            minutes: cappedMinutes,
+            gold: cappedMinutes * (25 * mult),
+            exp: cappedMinutes * (15 * mult)
+        };
+    },
+
+    async claimAfkRewards() {
+        try {
+            const d = await api("/api/afk/claim", { method: "POST", body: "{}" });
+            save = d.save;
+            if (typeof render === "function") render();
+            toast(`⏳ รับรางวัล AFK (${d.minutes} นาที): +${fmtNum(d.goldGain)}G · +${fmtNum(d.expGain)} EXP`);
+        } catch (e) {
+            toast(e.message);
+        }
+    },
+
+    async reviveHunter() {
+        try {
+            const d = await api("/api/hunter/revive", { method: "POST", body: "{}" });
+            save = d.save;
+            if (typeof render === "function") render();
+            toast(`✨ ชุบชีวิต [${d.revived.rarity}] ${d.revived.name} สำเร็จ!`);
+        } catch (e) {
+            toast(e.message);
+        }
+    },
+
+    async attackGuildBoss() {
+        try {
+            const d = await api("/api/guild/boss", { method: "POST", body: "{}" });
+            save = d.save;
+            guildInfo = d.guild;
+            if (typeof render === "function") render();
+            toast(`🐉 ตีบอสกิลด์ทำดาเมจ ${fmtNum(d.damage)}! รับ +${fmtNum(d.goldGain)}G · +${fmtNum(d.gemGain)} Gems`);
+        } catch (e) {
+            toast(e.message);
+        }
     }
-  },
-
-  checkAfkRewards(playerData) {
-    if (!playerData) return { minutes: 0, gold: 0, exp: 0 };
-    const now = Date.now();
-    const lastTime = playerData.lastAfkTime || now;
-    const diffMinutes = Math.floor((now - lastTime) / 60000);
-
-    if (diffMinutes < 1) return { minutes: 0, gold: 0, exp: 0 };
-
-    const cappedMinutes = Math.min(diffMinutes, 720);
-    const stageMultiplier = Math.max(
-      1,
-      Number(playerData.gatesCleared) || (Number(playerData.gateIndex) || 0) + 1
-    );
-
-    const earnedGold = cappedMinutes * (15 * stageMultiplier);
-    const earnedExp = cappedMinutes * (10 * stageMultiplier);
-
-    return { minutes: cappedMinutes, gold: earnedGold, exp: earnedExp };
-  },
-
-  getAfkStatus() {
-    const source = typeof save !== "undefined" ? save : null;
-    return this.checkAfkRewards(source);
-  },
-
-  claimAfkRewards(playerData) {
-    const target = playerData || (typeof save !== "undefined" ? save : null);
-    if (!target) return { minutes: 0, gold: 0, exp: 0 };
-    const reward = this.checkAfkRewards(target);
-    if (reward.minutes >= 1) {
-      target.gold = (target.gold || 0) + reward.gold;
-      target.exp = (target.exp || 0) + reward.exp;
-      target.lastAfkTime = Date.now();
-      this.showNotification(
-        `⏳ รับรางวัล AFK (${reward.minutes} นาที): +${reward.gold.toLocaleString()} Gold, +${reward.exp.toLocaleString()} EXP`
-      );
-    } else {
-      this.showNotification("⏳ ยังสะสมรางวัล AFK ไม่ครบ 1 นาที");
-    }
-    return reward;
-  },
-
-  reviveDeadHero(playerData, deadHero) {
-    if (!playerData || !deadHero) return false;
-    if ((playerData.items?.reviveScroll || 0) > 0) {
-      playerData.items.reviveScroll -= 1;
-      deadHero.isDead = false;
-      this.showNotification(
-        `✨ ชุบชีวิต ${deadHero.name} สำเร็จ! (คงเหลือใบชุบ ${playerData.items.reviveScroll} ใบ)`
-      );
-      return true;
-    }
-    this.showNotification("❌ ไม่มีใบชุบชีวิต! สามารถหาซื้อได้ที่ร้านค้าสมาคม");
-    return false;
-  },
-
-  shouldStopAutoSummon(pulledRank, stopSetting = "SSR") {
-    const rankValue = { R: 1, SR: 2, SSR: 3, UR: 4, SECRET: 5 };
-    const targetRank = stopSetting === "NONE" ? 99 : (rankValue[stopSetting] || 3);
-    return (rankValue[pulledRank] || 0) >= targetRank;
-  },
-
-  attackGuildBoss(playerData, guildData) {
-    if (!playerData || !guildData) return;
-    if ((playerData.guildBossAttempts || 0) <= 0) {
-      return this.showNotification("❌ โควต้าตีบอสกิลด์วันนี้หมดแล้ว");
-    }
-    const power = Number(playerData.teamPower) || 100;
-    const damage = Math.floor(power * (0.8 + Math.random() * 0.4));
-    guildData.bossCurrentHp = Math.max(0, (guildData.bossCurrentHp || 0) - damage);
-    playerData.guildBossAttempts -= 1;
-
-    const guildCoinEarned = Math.floor(damage / 100) + 50;
-    playerData.guildCoins = (playerData.guildCoins || 0) + guildCoinEarned;
-
-    this.showNotification(
-      `🐉 โจมตีบอสกิลด์ทำดาเมจ ${damage.toLocaleString()}! รับ ${guildCoinEarned} เหรียญกิลด์`
-    );
-  },
-
-  showNotification(msg) {
-    if (typeof toast === "function") {
-      toast(msg);
-    } else {
-      console.log("[Notification]", msg);
-    }
-  }
 };
