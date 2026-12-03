@@ -1,8 +1,8 @@
 const PLAYER_UNIT_ID = "player_self";
 
 let activeCategory = "squad";
-let activeGachaTab = "character"; // character | equip | skill
-let activeBagTab = "equip"; // equip | potion | material | vault
+let activeGachaTab = "character";
+let activeBagTab = "equip";
 let save = null;
 let socket = null;
 let gates = [];
@@ -39,11 +39,11 @@ const $ = (id) => document.getElementById(id);
 
 function esc(s) {
   return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+    .replaceAll("&", "&")
+    .replaceAll("<", "<")
+    .replaceAll(">", ">")
+    .replaceAll('"', '"')
+    .replaceAll("'", "'");
 }
 
 function fmtNum(n) {
@@ -66,8 +66,6 @@ async function api(url, options = {}) {
   if (r.status === 401) {
     console.error("API 401 Error ที่เส้นทาง:", url);
     toast("⚠️ พบปัญหาเซสชันที่: " + url);
-    // คอมเมนต์บรรทัดเด้งออกไว้ชั่วคราว เพื่อดูว่าตัวไหนพัง
-    // window.location.replace("/login.html");
     throw new Error("401 ที่ " + url);
   }
   if (!r.ok) {
@@ -360,7 +358,6 @@ function toggleHunterInTeam(hunterId) {
   render();
 }
 
-// ================= ตัวเรา / คลาส / คลาสลับ / สกิล =================
 $("playerClassSelect").onchange = async (e) => {
   try {
     const d = await api("/api/player/class", {
@@ -499,7 +496,6 @@ function renderPlayerSection() {
     .join("");
 }
 
-// ================= ทีม / ฮันเตอร์ / อัพดาว / ขาย =================
 $("autoSquadBtn").onclick = async () => {
   try {
     const d = await api("/api/team/auto", { method: "POST", body: "{}" });
@@ -559,7 +555,6 @@ async function sellHunter(hunterId, ev) {
   }
 }
 
-// ================= อุปกรณ์ (3 ช่อง / ตีบวกแตก-ไม่แตก / หลอม / คลัง) =================
 async function sellEquipment(equipId, ev) {
   ev.stopPropagation();
   try {
@@ -1083,9 +1078,13 @@ async function claimMission(missionId) {
 
 function renderArenaAndDaily() {
   const tFloor = Number(save.towerFloor || 1);
+  const recTower = typeof GameBalance !== "undefined"
+    ? GameBalance.getTowerPower(tFloor)
+    : (180 + (tFloor - 1) * 260);
+
   $("hudTowerFloor").textContent = `${tFloor}F`;
   $("towerFloorLabel").textContent = `ชั้นที่ ${tFloor}`;
-  $("towerRecPower").textContent = fmtNum(180 + (tFloor - 1) * 260);
+  $("towerRecPower").textContent = fmtNum(recTower);
 
   $("dailyRunsLeft").textContent = save.dailyDungeonRunsLeft ?? 3;
   $("arenaGrid").innerHTML = [1, 2, 3, 4, 5]
@@ -1218,6 +1217,16 @@ function render() {
   renderArenaAndDaily();
   renderLoginAndShop();
   renderGuild();
+}
+
+if ($("claimAfkBtn")) {
+  $("claimAfkBtn").onclick = () => {
+    if (!save || typeof GameFeatures === "undefined") return;
+    const reward = GameFeatures.claimAfkRewards(save);
+    if (reward.minutes >= 1) {
+      render();
+    }
+  };
 }
 
 $("searchHunterInput").oninput = renderHunterCards;
@@ -1367,7 +1376,12 @@ function startGachaAuto(mode) {
     if (mode === "SUMMON_HERO") {
       const d = await summonHeroBatch(1);
       if (!d) return stopAuto();
-      if (!d.autoSold && ["SSR", "UR", "SECRET"].includes(d.hero.rarity)) {
+      const stopAt = $("autoStopRaritySelect")?.value || "SSR";
+      const shouldStop = typeof GameFeatures !== "undefined"
+        ? GameFeatures.shouldStopAutoSummon(d.hero.rarity, stopAt)
+        : ["SSR", "UR", "SECRET"].includes(d.hero.rarity);
+
+      if (!d.autoSold && shouldStop) {
         stopAuto();
         return toast(`หยุดออโต้สุ่ม: ได้ [${d.hero.rarity}] ${d.hero.name}!`);
       }
@@ -1793,9 +1807,6 @@ enterGame().catch(() => {
   window.location.replace("/login.html");
 });
 
-// ==========================================
-// อัปเดตหน้าต่าง AFK Reward อัตโนมัติ
-// ==========================================
 setInterval(() => {
   if (typeof GameFeatures !== "undefined" && save) {
     const afk = GameFeatures.getAfkStatus();
