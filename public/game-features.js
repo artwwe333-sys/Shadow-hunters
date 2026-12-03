@@ -9,7 +9,7 @@ const GameFeatures = {
       playerData.items.reviveScroll = (playerData.items.reviveScroll || 0) + 2;
       playerData.hasClaimedStarter = true;
       playerData.lastAfkTime = Date.now();
-      this.showNotification("🎁 รับทุนเริ่มต้น 1,500G, 300 Gems และใบชุบชีวิต 2 ใบ!");
+      this.showNotification("🎁 ยินดีต้อนรับ! รับทุนเริ่มต้น 1,500G, 300 Gems และใบชุบชีวิต 2 ใบ!");
     }
   },
 
@@ -21,7 +21,6 @@ const GameFeatures = {
 
     if (diffMinutes < 1) return { minutes: 0, gold: 0, exp: 0 };
 
-    // สูงสุด 12 ชั่วโมง (720 นาที)
     const cappedMinutes = Math.min(diffMinutes, 720);
     const stageMultiplier = Math.max(
       1,
