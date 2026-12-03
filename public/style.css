@@ -274,3 +274,71 @@ button, input, select { font-family: inherit; }
   .squad-grid { grid-template-columns: repeat(2, 1fr); }
   .gate-list, .login-strip { grid-template-columns: 1fr; }
 }
+
+/* จัดระบบแท็บเพื่อลดความลายตา (Information Overload) */
+.nav-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px;
+    background: #14161f;
+    border-bottom: 2px solid #2a2e42;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.tab-btn {
+    position: relative;
+    padding: 10px 16px;
+    background: #1e2230;
+    color: #a0a8c0;
+    border: 1px solid #2e344d;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.tab-btn.active {
+    background: #5c3cfa;
+    color: #ffffff;
+    border-color: #826af9;
+}
+
+/* จุดแดงแจ้งเตือน (Red Dot Notification) */
+.red-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 10px;
+    height: 10px;
+    background-color: #ff3b30;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #ff3b30;
+}
+
+/* ซ่อนหน้าที่ไม่ได้เลือก */
+.tab-content {
+    display: none;
+    padding: 15px;
+    animation: fadeIn 0.2s ease-in-out;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* กล่อง AFK & Synergy */
+.feature-card {
+    background: linear-gradient(145deg, #1b1e2b, #141620);
+    border: 1px solid #323854;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+}
