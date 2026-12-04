@@ -1,56 +1,78 @@
+// game-balance.js — สมดุลระยะยาวแบบไร้เพดาน (10-Year Scaling)
 const GameBalance = {
-    getGatePower(stage) {
-        return Math.floor(170 * Math.pow(1.42, Math.max(0, stage - 1)));
-    },
-    getTowerPower(floor) {
-        const f = Math.max(1, Number(floor) || 1);
-        return Math.floor(180 * Math.pow(1.16, f - 1) + f * 60);
-    },
-    getStoryPower(chapter) {
-        return Math.floor(220 * Math.pow(1.75, Math.max(0, chapter - 1)));
-    },
-    getEquipPlusMultiplier(plus) {
-        const p = Math.max(0, Number(plus) || 0);
-        return 1 + p * 0.15 + Math.pow(p, 1.6) * 0.04;
-    },
-    getLevelMultiplier(level) {
-        const lv = Math.max(1, Number(level) || 1);
-        return Math.pow(1.14, lv - 1);
-    },
-    getStarMultiplier(stars) {
-        const st = Math.max(1, Number(stars) || 1);
-        return Math.pow(1.25, st - 1);
-    },
-    calculateTeamSynergy(activeSquad = []) {
-        let bonusPercent = 0;
-        let activeBuffs = [];
-        const roles = activeSquad.map((c) => c.class || c.role).filter(Boolean);
-        const count = (cls) => roles.filter((c) => c === cls).length;
+  // ย่อตัวเลขหลักล้าน-ล้านล้านให้อ่านง่ายใน UI
+  formatCompact(num) {
+    const n = Number(num) || 0;
+    if (n < 1e4) return Math.floor(n).toLocaleString();
+    const units = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
+    const tier = Math.min(units.length - 1, Math.floor(Math.log10(Math.abs(n)) / 3));
+    return (n / Math.pow(1000, tier)).toFixed(2) + units[tier];
+  },
 
-        if (count("นักรบ") >= 2) {
-            bonusPercent += 10;
-            activeBuffs.push("จิตวิญญาณนักรบ (+10%)");
-        }
-        if (count("แทงก์") >= 1 && count("ฮีลเลอร์") >= 1) {
-            bonusPercent += 15;
-            activeBuffs.push("ปราการอมตะ (+15%)");
-        }
-        if (count("นักฆ่า") >= 2) {
-            bonusPercent += 12;
-            activeBuffs.push("เงาสังหาร (+12%)");
-        }
-        if (new Set(roles).size >= 4) {
-            bonusPercent += 20;
-            activeBuffs.push("ทีมสมดุลสมบูรณ์ (+20%)");
-        }
-        return { bonus: 1 + bonusPercent / 100, bonusPercent, activeBuffs };
-    },
-    calculateCodexMultiplier(hunters = []) {
-        const uniqueIds = new Set(
-            (Array.isArray(hunters) ? hunters : [])
-                .map((h) => h.charId || h.id)
-                .filter(Boolean)
-        );
-        return 1 + uniqueIds.size * 0.005;
+  // พลังแนะนำของเกต (รองรับ World Tier ไม่จำกัด)
+  getGatePower(stage, worldTier = 0) {
+    const base = 170 * Math.pow(1.14, Math.max(0, stage - 1));
+    const tierMult = Math.pow(12, worldTier);
+    return Math.floor(base * tierMult);
+  },
+
+  // หอคอยไร้ที่สิ้นสุด (ไต่ได้เป็นหมื่นชั้น)
+  getTowerPower(floor) {
+    return Math.floor(180 * Math.pow(1.08, floor - 1) + floor * 120);
+  },
+
+  // ราคาอัปเลเวลแบบ Smooth Scaling
+  getLevelUpCost(currentLv, rebirthCount = 0) {
+    const lv = Math.max(1, Number(currentLv) || 1);
+    const rbMult = Math.pow(2.5, rebirthCount);
+    return Math.floor(60 * Math.pow(lv, 1.38) * rbMult);
+  },
+
+  // ตัวคูณพลังจากการจุติ (Rebirth)
+  getRebirthMultiplier(rebirthCount = 0) {
+    return Math.pow(1.85, Math.max(0, rebirthCount));
+  },
+
+  // ตีบวกแบบปลอดภัยขึ้น (+0..+10 ไม่แตก, +11 ขึ้นไปลดระดับแทนการหาย)
+  getEnhanceRule(currentPlus) {
+    const p = Math.max(0, Number(currentPlus) || 0);
+    if (p < 10) {
+      return { rate: Math.max(0.45, 1 - p * 0.05), downgradeChance: 0, cost: (p + 1) * 200 };
     }
+    return {
+      rate: Math.max(0.08, 0.45 - (p - 10) * 0.025),
+      downgradeChance: 0.35,
+      cost: Math.floor(2000 * Math.pow(1.22, p - 10))
+    };
+  },
+
+  getEquipPlusMultiplier(plus) {
+    return 1 + Math.max(0, Number(plus) || 0) * 0.18;
+  },
+
+  getLevelMultiplier(level) {
+    return 1 + (Math.max(1, Number(level) || 1) - 1) * 0.16;
+  },
+
+  getStarMultiplier(stars) {
+    return 1 + (Math.max(1, Number(stars) || 1) - 1) * 0.22;
+  },
+
+  // Synergy ทีม (จัดทีมครบ 5 สายได้บัฟใหญ่)
+  calculateSynergy(activeSquad = []) {
+    let bonusPercent = 0;
+    const buffs = [];
+    const classes = activeSquad.map((c) => c.role || c.className).filter(Boolean);
+    const count = (cls) => classes.filter((c) => c === cls).length;
+
+    if (count("นักรบ") >= 2) { bonusPercent += 12; buffs.push("จิตวิญญาณนักรบ +12%"); }
+    if (count("แทงก์") >= 1 && count("ฮีลเลอร์") >= 1) { bonusPercent += 18; buffs.push("ปราการอมตะ +18%"); }
+    if (new Set(classes).size >= 5) { bonusPercent += 30; buffs.push("สมดุล 5 จักรพรรดิ +30%"); }
+    return { bonusPercent, activeBuffs: buffs };
+  },
+
+  calculateCodexMultiplier(hunters = []) {
+    const unique = new Set((hunters || []).map((h) => h.charId || h.id).filter(Boolean));
+    return 1 + unique.size * 0.01; // ตัวละ +1% ถาวรทั้งไอดี
+  }
 };
