@@ -29,6 +29,7 @@ $("authForm").onsubmit = async (e) => {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
+    sessionStorage.removeItem("sh_login_bounce");
     window.location.replace("/");
   } catch (err) {
     $("authError").textContent = err.message;
@@ -47,7 +48,8 @@ fetch("/api/me", { credentials: "include" })
       const lastBounce = Number(sessionStorage.getItem("sh_login_bounce") || 0);
       if (Date.now() - lastBounce > 3000) {
         sessionStorage.setItem("sh_login_bounce", Date.now());
-        window.location.replace("/");
+        sessionStorage.removeItem("sh_login_bounce");
+    window.location.replace("/");
       }
     }
   })
