@@ -43,10 +43,10 @@
 
     <main class="cat-stage">
       <div class="cat-pane active" data-pane="squad">
-        <section class="panel">
+        <section class="feature-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
-              <b style="font-size:13px;">⏱ AFK REWARD (สะสมสูงสุด 12 ชม.)</b>
+              <b style="font-size:13px;">⏱ AFK REWARD</b>
               <div id="afk-status-text" class="card-sub">กำลังคำนวณรางวัล AFK...</div>
             </div>
             <button type="button" id="claimAfkBtn" class="btn btn-cyan">รับรางวัล AFK</button>
@@ -90,6 +90,7 @@
               <button type="button" id="saveTeamBtn" class="btn btn-crimson">บันทึกทีม</button>
             </div>
           </div>
+          <div id="synergyCodexBar" class="summon-banner" style="margin-bottom:10px;">โบนัส Synergy & Codex: กำลังคำนวณ...</div>
           <div id="teamSlotsRow" class="squad-grid" style="grid-template-columns:repeat(5,1fr);"></div>
         </section>
 
@@ -202,12 +203,6 @@
                 <option value="NONE">ออโต้ขายตัว: ปิด</option>
                 <option value="R">ออโต้ขายตัว: แรงก์ R</option>
                 <option value="R_SR">ออโต้ขายตัว: แรงก์ R + SR</option>
-              </select>
-              <select id="autoStopRaritySelect">
-                <option value="SSR">หยุดออโต้เมื่อได้: SSR ขึ้นไป</option>
-                <option value="UR">หยุดออโต้เมื่อได้: UR ขึ้นไป</option>
-                <option value="SECRET">หยุดออโต้เมื่อได้: SECRET เท่านั้น</option>
-                <option value="NONE">หยุดออโต้: ไม่หยุดเอง</option>
               </select>
               <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(1)">สุ่ม 1x (10G)</button>
               <button type="button" class="btn btn-crimson" onclick="summonHeroBatch(10)">สุ่ม 10x (100G)</button>
@@ -402,3 +397,60 @@
   <script src="/app.js"></script>
 </body>
 </html>
+```[cite: 21]
+
+---
+
+### 2. `login.js`
+
+```javascript
+let authMode = "login";
+const $ = (id) => document.getElementById(id);
+
+function setAuthMode(m) {
+  authMode = m;
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.auth === m);
+  });
+  $("authSubmit").textContent = m === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก";
+  $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("authError").textContent = "";
+}
+
+document.querySelectorAll(".tab").forEach((b) => {
+  b.onclick = () => setAuthMode(b.dataset.auth);
+});
+
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("authError").textContent = "";
+  try {
+    const r = await fetch("/api/" + authMode, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: $("username").value,
+        password: $("password").value
+      })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "เกิดข้อผิดพลาด");
+    sessionStorage.removeItem("sh_login_bounce");
+    window.location.replace("/");
+  } catch (err) {
+    $("authError").textContent = err.message;
+  }
+};
+
+fetch("/api/me", { credentials: "include" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    if (d && d.user) {
+      const lastBounce = Number(sessionStorage.getItem("sh_login_bounce") || 0);
+      if (Date.now() - lastBounce > 3000) {
+        sessionStorage.setItem("sh_login_bounce", String(Date.now()));
+        window.location.replace("/");
+      }
+    }
+  })
+  .catch(() => {});
