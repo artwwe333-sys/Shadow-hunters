@@ -1,237 +1,83 @@
+/* เพิ่มเติม/ปรับปรุงใน style.css */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Prompt:wght@400;600;700&display=swap');
+
 :root {
-  --bg: #07090f;
-  --panel: #0e1320;
-  --panel-2: #141b2e;
-  --line: #232d47;
-  --line-bright: #3b4b75;
-  --text: #eef2ff;
-  --muted: #8b9bb8;
-  --crimson: #e11d48;
-  --crimson-2: #be123c;
-  --cyan: #22d3ee;
+  --bg: #06080f;
+  --panel: rgba(15, 21, 36, 0.78);
+  --panel-2: rgba(24, 33, 56, 0.85);
+  --line: rgba(148, 163, 184, 0.14);
+  --line-bright: rgba(56, 189, 248, 0.45);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --crimson: #f43f5e;
   --gold: #fbbf24;
-  --emerald: #34d399;
+  --rar-r: #94a3b8;
+  --rar-sr: #38bdf8;
+  --rar-ssr: #fbbf24;
+  --rar-ur: #f43f5e;
+  --rar-secret: #c084fc;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html,
 body {
-  margin: 0;
-  padding: 0;
-  background: radial-gradient(circle at 20% 0%, #17102c 0%, var(--bg) 55%);
-  color: var(--text);
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  min-height: 100vh;
+  font-family: "Prompt", sans-serif;
+  background: radial-gradient(circle at 50% -10%, #1e1b4b 0%, var(--bg) 60%);
+  letter-spacing: 0.01em;
 }
 
-button,
-input,
-select {
-  font-family: inherit;
+.num, .res-pill strong {
+  font-family: "JetBrains Mono", monospace;
 }
 
-.toast {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 10000;
-  background: #111827;
-  border: 1px solid var(--cyan);
-  color: var(--text);
-  padding: 10px 16px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0;
-  transform: translateY(-10px);
-  pointer-events: none;
-  transition: 0.2s ease;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
-  max-width: min(92vw, 440px);
-}
-.toast.show {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.auth-shell {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-}
-.auth-panel {
-  width: 100%;
-  max-width: 410px;
+.panel {
   background: var(--panel);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
-}
-.brand-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-.skull-dot {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  background: rgba(225, 29, 72, 0.16);
-  border: 1px solid rgba(225, 29, 72, 0.5);
-  color: #fb7185;
-}
-.skull-dot.small {
-  width: 34px;
-  height: 34px;
-  font-size: 17px;
-  border-radius: 9px;
-}
-.brand-title {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: 0.04em;
-}
-.brand-sub {
-  font-size: 11px;
-  color: var(--muted);
-  letter-spacing: 0.06em;
-  margin-top: 2px;
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-.tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  background: var(--bg);
-  padding: 4px;
-  border-radius: 10px;
+/* แถบเมนูหลักแบบ Pill สะอาดตา */
+.cat-nav {
+  background: rgba(10, 14, 26, 0.7);
+  padding: 6px;
+  border-radius: 14px;
   border: 1px solid var(--line);
-  margin-bottom: 16px;
+  width: fit-content;
+  margin: 16px auto 0;
 }
-.tab {
+
+.cat-btn {
   border: none;
   background: transparent;
-  color: var(--muted);
-  padding: 8px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-weight: 700;
+  padding: 9px 18px;
+  border-radius: 10px;
   font-size: 13px;
 }
-.tab.active {
+
+.cat-btn.active {
   background: var(--panel-2);
-  color: var(--text);
-  border: 1px solid var(--line-bright);
+  color: var(--accent);
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.2);
 }
 
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.auth-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.auth-form input {
-  background: var(--bg);
+/* การ์ดตัวละครแบบ Minimal เน้นภาพและข้อมูลสำคัญ */
+.hunter-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px;
+  background: linear-gradient(160deg, var(--panel-2), rgba(10, 14, 26, 0.9));
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  color: var(--text);
-  font-size: 14px;
-}
-.auth-form input:focus {
-  outline: none;
-  border-color: var(--cyan);
-}
-.err-msg {
-  color: #fb7185;
-  font-size: 12px;
-  min-height: 16px;
 }
 
-.btn {
-  border: 1px solid var(--line-bright);
-  background: var(--panel-2);
-  color: var(--text);
-  padding: 7px 12px;
-  border-radius: 9px;
-  font-weight: 700;
-  font-size: 12px;
-  cursor: pointer;
-  transition: 0.15s ease;
-}
-.btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.btn.full {
-  width: 100%;
-  padding: 11px;
-  font-size: 14px;
-}
-.btn-crimson {
-  background: linear-gradient(135deg, var(--crimson), var(--crimson-2));
-  border-color: #fb7185;
-  color: #fff;
-}
-.btn-cyan {
-  background: rgba(34, 211, 238, 0.14);
-  border-color: var(--cyan);
-  color: var(--cyan);
-}
-.btn-danger-glow {
-  background: linear-gradient(135deg, #be123c, #7f1d1d);
-  border-color: #f43f5e;
-  color: #fff;
-  box-shadow: 0 0 18px rgba(244, 63, 94, 0.35);
-}
-.btn-ghost {
-  background: transparent;
-  border-color: var(--line);
-  color: var(--muted);
-}
+.hunter-card[data-rar="UR"] { border-color: rgba(244, 63, 94, 0.45); }
+.hunter-card[data-rar="SECRET"] { border-color: rgba(192, 132, 252, 0.6); box-shadow: 0 0 20px rgba(192, 132, 252, 0.12); }
 
-.hud-bar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 18px;
-  background: rgba(10, 14, 26, 0.94);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
+/* ยุบปุ่มจัดการในการ์ดให้โชว์เฉพาะตอน Hover หรือกดเลือก */
+.card-foot-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 6px;
 }
-.hud-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.hud-title {
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 0.05em;
-}
-.hud-user {
-  font-size
