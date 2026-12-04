@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#080a12" />
+  <meta name="description" content="SHADOW HUNTER — Hunter Association access portal" />
+  <title>SHADOW HUNTER — Hunter Gate Access</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <main class="auth-shell">
+    <section class="auth-panel" aria-labelledby="brandTitle">
+      <div class="brand-row">
+        <span class="skull-dot" aria-hidden="true">☠</span>
+        <div>
+          <h1 id="brandTitle" class="brand-title">SHADOW HUNTER</h1>
+          <div class="brand-sub">HUNTER GATE ACCESS PORTAL</div>
+        </div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="บัญชีผู้ใช้">
+        <button type="button" class="tab active" data-auth="login" role="tab" aria-selected="true">เข้าสู่ระบบ</button>
+        <button type="button" class="tab" data-auth="register" role="tab" aria-selected="false">สมัครสมาชิก</button>
+      </div>
+      <form id="authForm" class="auth-form">
+        <label for="username">ชื่อผู้ใช้
+          <input id="username" name="username" type="text" required minlength="3" maxlength="18" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="กรอกชื่อฮันเตอร์..." />
+        </label>
+        <label for="password">รหัสผ่าน
+          <input id="password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="อย่างน้อย 8 ตัวอักษร" />
+        </label>
+        <div id="authError" class="err-msg" role="alert" aria-live="polite"></div>
+        <button id="authSubmit" type="submit" class="btn btn-crimson full">เข้าสู่ระบบ</button>
+        <p class="card-sub" style="text-align:center;margin:2px 0 0;">เข้าสู่ระบบเพื่อบันทึกความคืบหน้าของฮันเตอร์</p>
+      </form>
+    </section>
+  </main>
+  <script src="/login.js" defer></script>
+</body>
+</html>

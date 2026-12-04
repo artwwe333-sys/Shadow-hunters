@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#080a12" />
+  <meta name="description" content="SHADOW HUNTER — Build your squad, clear gates and become the Shadow Monarch." />
+  <title>SHADOW HUNTER — Hunter Command</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <section id="game" class="game-shell" hidden>
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="skull-dot small">☠</span>
+        <div>
+          <div class="hud-title">SHADOW HUNTER</div>
+          <div class="hud-user"><span id="welcome">ยินดีต้อนรับ</span> · <span id="userBadge" class="tag-role">GUEST</span></div>
+        </div>
+      </div>
+
+      <div class="hud-resources">
+        <div class="res-pill"><span>TEAM PWR</span><strong id="hudTeamPower">0</strong></div>
+        <div class="res-pill"><span>TOWER</span><strong id="hudTowerFloor">1F</strong></div>
+        <div class="res-pill"><span>LV</span><strong id="level">1</strong> <small>(<span id="rank">E</span>)</small></div>
+        <div class="res-pill"><span>EXP</span><strong id="exp">0/100</strong></div>
+        <div class="res-pill gold"><span>GOLD</span><strong id="gold">0</strong></div>
+        <div class="res-pill gem"><span>GEMS</span><strong id="gems">0</strong></div>
+        <div class="res-pill"><span>PVP WIN</span><strong id="arenaWins">0</strong></div>
+        <div class="res-pill dead"><span>DEAD</span><strong id="deadCount">0</strong></div>
+        <button type="button" id="logout" class="btn btn-ghost">ออก</button>
+      </div>
+    </header>
+
+    <nav class="cat-nav" aria-label="หมวดหมู่ระบบ">
+      <button type="button" class="cat-btn active" data-cat="squad">กองกำลัง & กระเป๋า</button>
+      <button type="button" class="cat-btn" data-cat="summon">กาชาตัวละคร & อุปกรณ์</button>
+      <button type="button" class="cat-btn" data-cat="gates">ศูนย์รวมด่าน & สตอรี่</button>
+      <button type="button" class="cat-btn" data-cat="missions">ภารกิจ</button>
+      <button type="button" class="cat-btn" data-cat="shop">ล็อกอิน & ร้านค้า</button>
+      <button type="button" class="cat-btn" data-cat="guild">กิล & แชท</button>
+    </nav>
+
+    <main class="cat-stage">
+      <!-- หมวด 1: กองกำลัง & กระเป๋า + ตัวเรา/คลาส/สกิล 3 ช่อง + ที่เก็บข้อมูล -->
+      <div class="cat-pane active" data-pane="squad">
+        <section class="feature-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <b style="font-size:13px;">⏱ AFK REWARD</b>
+              <div id="afk-status-text" class="card-sub">กำลังคำนวณรางวัล AFK...</div>
+            </div>
+            <button type="button" id="claimAfkBtn" class="btn btn-cyan" disabled>รับรางวัล AFK</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>PLAYER AVATAR · CLASS & 3 SKILL SLOTS (ห้ามถอดออก · ไม่ตายถาวร)</h2>
+              <p id="playerClassSummary">คลาส: นักรบ ขั้น 1 · คลาสลับ: ยังไม่ปลดล็อก</p>
+              <p id="playerSecretReq" class="card-sub">เงื่อนไขคลาสลับ: -</p>
+            </div>
+            <div class="head-actions">
+              <select id="playerClassSelect">
+                <option value="นักรบ">คลาส: นักรบ</option>
+                <option value="นักฆ่า">คลาส: นักฆ่า</option>
+                <option value="แทงก์">คลาส: แทงก์</option>
+                <option value="จอมเวท">คลาส: จอมเวท</option>
+                <option value="ฮีลเลอร์">คลาส: ฮีลเลอร์</option>
+              </select>
+              <button type="button" id="promoteClassBtn" class="btn btn-cyan">พัฒนาขั้นคลาส</button>
+              <button type="button" id="toggleSecretClassBtn" class="btn btn-crimson">สลับคลาสลับ</button>
+              <button type="button" id="autoEquipSkillBtn" class="btn btn-cyan">ใส่สกิลอัตโนมัติ (3 ช่อง)</button>
+            </div>
+          </div>
+          <div id="playerEquippedSkillsRow" class="squad-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px;"></div>
+          <div id="playerOwnedSkillsList" class="roster-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ACTIVE SQUAD (สูงสุด 5: ตัวเรา 1 + ลูกทีม 4)</h2>
+              <p>พลังทีมรวม: <b id="teamPower">0</b></p>
+            </div>
+            <div class="head-actions">
+              <span class="mini-stat">ลูกทีมรอดชีวิต: <b id="hunterCount">0</b></span>
+              <span class="mini-stat">ทีม: <b id="teamCount">1/5</b></span>
+              <button type="button" id="autoSquadBtn" class="btn btn-cyan">AUTO SQUAD (จัดทีมอัตโนมัติ)</button>
+              <button type="button" id="saveTeamBtn" class="btn btn-crimson">บันทึกทีม</button>
+            </div>
+          </div>
+          <div id="teamSlotsRow" class="squad-grid" style="grid-template-columns:repeat(5,1fr);"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ROSTER · LEVEL UP · STAR UP · SELL</h2>
+              <p>คลิกการ์ดเพื่อจัดเข้าทีม · อัพเลเวล · อัพดาวตัวซ้ำ หรือขายตัวละครรับ Gold</p>
+            </div>
+            <div class="search-bar">
+              <input id="searchHunterInput" type="text" placeholder="ค้นหาชื่อฮันเตอร์..." />
+              <select id="filterRoleSelect">
+                <option value="ALL">ทุกคลาส</option>
+                <option value="นักรบ">นักรบ</option>
+                <option value="นักฆ่า">นักฆ่า</option>
+                <option value="แทงก์">แทงก์</option>
+                <option value="จอมเวท">จอมเวท</option>
+                <option value="ฮีลเลอร์">ฮีลเลอร์</option>
+              </select>
+              <select id="filterRaritySelect">
+                <option value="ALL">ทุกแรงก์</option>
+                <option value="SECRET">SECRET (ตัวลับ)</option>
+                <option value="UR">UR</option>
+                <option value="SSR">SSR</option>
+                <option value="SR">SR</option>
+                <option value="R">R</option>
+              </select>
+            </div>
+          </div>
+          <div id="hunterList" class="roster-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>INVENTORY BAG — เป้าหมาย: <b id="equipTargetLabel">-</b></h2>
+              <p>3 ช่องสวมใส่ (อาวุธ / เกราะ / เครื่องประดับ) · ตีบวก (+0..+5 ไม่แตก / +6+ มีโอกาสแตก) · หลอม 3 ชิ้น</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="bagTabEquipBtn" class="btn btn-cyan">อุปกรณ์</button>
+              <button type="button" id="bagTabPotionBtn" class="btn btn-ghost">โพชั่น</button>
+              <button type="button" id="bagTabMatBtn" class="btn btn-ghost">วัตถุดิบ</button>
+              <button type="button" id="bagTabVaultBtn" class="btn btn-ghost">ที่เก็บข้อมูล</button>
+            </div>
+          </div>
+
+          <div id="bagEquipSection">
+            <div class="search-bar" style="margin-bottom:10px;">
+              <input id="searchEquipInput" type="text" placeholder="ค้นหาชื่ออุปกรณ์..." />
+              <select id="filterEquipSlotSelect">
+                <option value="ALL">ทุกช่องสวมใส่</option>
+                <option value="weapon">อาวุธ (Weapon)</option>
+                <option value="armor">เกราะ (Armor)</option>
+                <option value="accessory">เครื่องประดับ (Accessory)</option>
+              </select>
+              <select id="filterEquipRaritySelect">
+                <option value="ALL">ทุกแรงก์อุปกรณ์</option>
+                <option value="UR">UR</option>
+                <option value="SSR">SSR</option>
+                <option value="SR">SR</option>
+                <option value="R">R</option>
+              </select>
+              <button type="button" id="autoEquipBtn" class="btn btn-cyan">AUTO EQUIP (สวมอัตโนมัติ)</button>
+              <button type="button" id="smeltSelectedBtn" class="btn btn-crimson">หลอมอุปกรณ์ที่เลือก (0/3)</button>
+            </div>
+            <div id="equipList" class="roster-grid"></div>
+          </div>
+
+          <div id="bagPotionSection" style="display:none;">
+            <div id="potionList" class="roster-grid"></div>
+          </div>
+
+          <div id="bagMatSection" style="display:none;">
+            <div id="materialList" class="roster-grid"></div>
+          </div>
+
+          <div id="bagVaultSection" style="display:none;">
+            <p class="card-sub" style="margin-bottom:8px;"><b>ฮันเตอร์ในที่เก็บข้อมูล</b></p>
+            <div id="vaultHunterList" class="roster-grid" style="margin-bottom:12px;"></div>
+            <p class="card-sub" style="margin-bottom:8px;"><b>อุปกรณ์ในที่เก็บข้อมูล</b></p>
+            <div id="vaultEquipList" class="roster-grid"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- หมวด 2: เลือกเปิดกาชาตัวละคร / กาชาอุปกรณ์ / กาชาสกิลตัวเรา -->
+      <div class="cat-pane" data-pane="summon">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>SELECT GACHA BANNER · เลือกตู้กาชา</h2>
+              <p>เลือกเปิดได้ทั้งกาชาตัวละคร กาชาอุปกรณ์ และกาชาสกิลตัวเรา</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="pickCharacterGachaBtn" class="btn btn-crimson">เปิดกาชาตัวละคร</button>
+              <button type="button" id="pickEquipGachaBtn" class="btn btn-cyan">เปิดกาชาอุปกรณ์</button>
+              <button type="button" id="pickSkillGachaBtn" class="btn btn-ghost">เปิดกาชาสกิลตัวเรา</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="characterGachaBox" class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>CHARACTER GACHA · กาชาตัวละคร</h2>
+              <p id="heroRatesLine">เรท: R 70% · SR 24% · SSR 5% · UR 1%</p>
+              <p>การันตี SSR: <b id="ssrPityCount">0/50</b> · การันตี UR: <b id="urPityCount">0/100</b></p>
+            </div>
+            <div class="head-actions">
+              <select id="autoSellModeSelect">
+                <option value="NONE">ออโต้ขายตัว: ปิด</option>
+                <option value="R">ออโต้ขายตัว: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายตัว: แรงก์ R + SR</option>
+              </select>
+              <button type="button" class="btn btn-crimson" data-action="summon-hero" data-count="1">สุ่ม 1x (10G)</button>
+              <button type="button" class="btn btn-crimson" data-action="summon-hero" data-count="10">สุ่ม 10x (100G)</button>
+              <button type="button" class="btn btn-crimson" data-action="summon-hero" data-count="50">สุ่ม 50x (500G)</button>
+              <button type="button" class="btn btn-crimson" data-action="summon-hero" data-count="100">สุ่ม 100x (1,000G)</button>
+              <button type="button" id="autoSummonBtn" class="btn btn-cyan">AUTO SUMMON</button>
+            </div>
+          </div>
+          <div id="summonResult" class="summon-banner">กดสุ่ม 1x / 10x / 50x / 100x หรือ AUTO SUMMON เพื่ออัญเชิญฮันเตอร์</div>
+        </section>
+
+        <section id="equipGachaBox" class="panel" style="display:none;">
+          <div class="panel-head">
+            <div>
+              <h2>GEAR GACHA · กาชาอุปกรณ์ (อาวุธ / เกราะ / เครื่องประดับ)</h2>
+              <p id="equipRatesLine">เรทอุปกรณ์: R 50% · SR 30% · SSR 15% · UR 5%</p>
+            </div>
+            <div class="head-actions">
+              <select id="autoSellEquipSelect">
+                <option value="NONE">ออโต้ขายอุปกรณ์: ปิด</option>
+                <option value="R">ออโต้ขายอุปกรณ์: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายอุปกรณ์: แรงก์ R + SR</option>
+              </select>
+              <button type="button" class="btn btn-cyan" data-action="roll-gear" data-currency="gems" data-count="1">1x (10 Gems)</button>
+              <button type="button" class="btn btn-cyan" data-action="roll-gear" data-currency="gems" data-count="10">10x (100 Gems)</button>
+              <button type="button" class="btn btn-cyan" data-action="roll-gear" data-currency="gems" data-count="50">50x (500 Gems)</button>
+              <button type="button" class="btn btn-cyan" data-action="roll-gear" data-currency="gems" data-count="100">100x (1,000 Gems)</button>
+              <button type="button" class="btn btn-ghost" data-action="roll-gear" data-currency="gold" data-count="1">1x (250G)</button>
+              <button type="button" class="btn btn-ghost" data-action="roll-gear" data-currency="gold" data-count="10">10x (2,500G)</button>
+              <button type="button" class="btn btn-ghost" data-action="roll-gear" data-currency="gold" data-count="50">50x (12,500G)</button>
+              <button type="button" class="btn btn-ghost" data-action="roll-gear" data-currency="gold" data-count="100">100x (25,000G)</button>
+              <button type="button" id="autoEquipGemBtn" class="btn btn-crimson">AUTO GEAR (GEMS)</button>
+              <button type="button" id="autoEquipGoldBtn" class="btn btn-ghost">AUTO GEAR (GOLD)</button>
+            </div>
+          </div>
+          <div id="equipBanner" class="summon-banner">กดสุ่มอุปกรณ์ 1x / 10x / 50x / 100x หรือ AUTO GEAR เพื่อรับอาวุธ/เกราะ/เครื่องประดับ</div>
+        </section>
+
+        <section id="skillGachaBox" class="panel" style="display:none;">
+          <div class="panel-head">
+            <div>
+              <h2>PLAYER SKILL GACHA · กาชาสกิลตัวเรา</h2>
+              <p>สุ่มสกิลสำหรับตัวเรา (ใส่ได้ 3 สกิล) · ตั้งออโต้ขายและออโต้สุ่มได้</p>
+            </div>
+            <div class="head-actions">
+              <select id="autoSellSkillSelect">
+                <option value="NONE">ออโต้ขายสกิล: ปิด</option>
+                <option value="R">ออโต้ขายสกิล: แรงก์ R</option>
+                <option value="R_SR">ออโต้ขายสกิล: แรงก์ R + SR</option>
+                <option value="R_SR_SSR">ออโต้ขายสกิล: แรงก์ R + SR + SSR</option>
+              </select>
+              <button type="button" class="btn btn-crimson" data-action="roll-skill" data-count="1">สุ่มสกิล 1x (15 Gems)</button>
+              <button type="button" class="btn btn-crimson" data-action="roll-skill" data-count="10">สุ่มสกิล 10x (150 Gems)</button>
+              <button type="button" id="autoSkillBtn" class="btn btn-cyan">AUTO SKILL</button>
+            </div>
+          </div>
+          <div id="skillBanner" class="summon-banner">กดสุ่มสกิล 1x / 10x หรือ AUTO SKILL เพื่อรับสกิลให้ตัวเรา</div>
+        </section>
+      </div>
+
+      <!-- หมวด 3: ศูนย์รวมด่าน (เกต + สตอรี่ + หอคอยไร้ที่สิ้นสุด + รายวัน + Arena) -->
+      <div class="cat-pane" data-pane="gates">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ENDLESS TRIAL TOWER · หอคอยทดสอบไร้ที่สิ้นสุด</h2>
+              <p>ชั้นปัจจุบัน: <b id="towerFloorLabel">ชั้นที่ 1</b> · พลังแนะนำ: <b id="towerRecPower">180</b> · ไม่ตายถาวร</p>
+            </div>
+            <button type="button" id="clearTowerBtn" class="btn btn-danger-glow">ขึ้นหอคอยชั้นถัดไป</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>GATE RAID (14 ด่าน) — <span id="homeFloor">E-Rank Gate #1</span></h2>
+              <p>เกตที่เลือก: <b id="floor">E-Rank Gate #1</b> · พลังแนะนำ: <b id="selectedGateRecPower">170</b> · พลังทีมคุณ: <b id="gateTeamPower">0</b></p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="clearDungeon" class="btn btn-danger-glow">ENTER GATE</button>
+              <button type="button" id="repeatGateBtn" class="btn btn-cyan">REPEAT AUTO (ด่านซ้ำ)</button>
+              <button type="button" id="nextGateAutoBtn" class="btn btn-ghost">NEXT AUTO (ไปด่านถัดไป)</button>
+            </div>
+          </div>
+          <div id="gateCardsGrid" class="gate-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>SOLO LEVELING STORY (6 บท) — <span id="activeStoryTitle">บทที่ 1</span></h2>
+              <p>สตอรี่ที่เลือก: <b id="selectedStoryLabel">-</b> · พลังแนะนำ: <b id="selectedStoryRecPower">220</b></p>
+            </div>
+            <div class="head-actions">
+              <button type="button" id="clearStoryBtn" class="btn btn-crimson">ลุยด่านสตอรี่</button>
+              <button type="button" id="repeatStoryBtn" class="btn btn-cyan">REPEAT STORY (ซ้ำบท)</button>
+              <button type="button" id="nextStoryAutoBtn" class="btn btn-ghost">NEXT STORY (บทถัดไป)</button>
+            </div>
+          </div>
+          <div id="storyCardsGrid" class="gate-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>DAILY DUNGEON · หอคอยผลึกมานา</h2>
+              <p>โควต้าคงเหลือวันนี้: <b id="dailyRunsLeft">3</b> ครั้ง · ชนะรับ Gold, Gems และดรอปอุปกรณ์</p>
+            </div>
+            <button type="button" id="dailyDungeonBtn" class="btn btn-crimson">ลงดันเจี้ยนรายวัน</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ARENA PVP</h2>
+              <p>ประลองฝีมือกับคู่แข่ง 5 ระดับ · <b>ไม่มีตัวละครตายถาวร</b></p>
+            </div>
+          </div>
+          <div id="arenaGrid" class="gate-list"></div>
+        </section>
+      </div>
+
+      <!-- หมวด 4: ภารกิจ -->
+      <div class="cat-pane" data-pane="missions">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>HUNTER MISSIONS · ภารกิจสมาคม</h2>
+              <p>ทำเงื่อนไขให้ครบตามกำหนดเพื่อรับ Gold และ Gems</p>
+            </div>
+          </div>
+          <div id="missionList" class="gate-list"></div>
+        </section>
+      </div>
+
+      <!-- หมวด 5: ล็อกอิน & ร้านค้า -->
+      <div class="cat-pane" data-pane="shop">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>DAILY LOGIN REWARD</h2>
+              <p>ล็อกอินต่อเนื่อง: <b id="loginStreak">0</b> วัน</p>
+            </div>
+            <button type="button" id="claimLoginBtn" class="btn btn-cyan">รับรางวัลวันนี้</button>
+          </div>
+          <div id="loginRewardList" class="login-strip"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>SHOP — ร้านค้าสมาคม</h2>
+              <p>ใช้ Gold ซื้อเพชร บัตรรีเซ็ตดันเจี้ยนรายวัน หรือกล่องสุ่มอุปกรณ์</p>
+            </div>
+          </div>
+          <div id="shopList" class="gate-list"></div>
+        </section>
+      </div>
+
+      <!-- หมวด 6: กิล & แชท -->
+      <div class="cat-pane" data-pane="guild">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>GUILD — ระบบกิล</h2>
+              <p id="guildStatusText">ยังไม่ได้สังกัดกิล</p>
+            </div>
+            <button type="button" id="donateGuildBtn" class="btn btn-cyan">บริจาค 200G</button>
+          </div>
+          <div class="guild-create-row">
+            <input id="guildNameInput" type="text" maxlength="20" placeholder="ตั้งชื่อกิลใหม่..." />
+            <button type="button" id="createGuildBtn" class="btn btn-crimson">สร้างกิล</button>
+          </div>
+          <div id="guildList" class="guild-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="chat-head">
+            <b>GUILD & GLOBAL CHAT</b>
+            <span class="online-count">ออนไลน์: <span id="onlineList">กำลังโหลด...</span></span>
+          </div>
+          <div id="chatLog" class="chat-box"></div>
+          <form id="chatForm" class="chat-input-row">
+            <input id="chatInput" type="text" maxlength="180" placeholder="ส่งข้อความถึงฮันเตอร์คนอื่น..." />
+            <button type="submit" class="btn btn-ghost">ส่ง</button>
+          </form>
+        </section>
+      </div>
+    </main>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/game-balance.js"></script>
+  <script src="/game-features.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
